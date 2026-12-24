@@ -172,10 +172,11 @@
           <div class="flex items-center gap-2">
             <!-- Lineup Selector (like Gemini's model picker) -->
             <select id="lineupSelect" class="rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer transition" aria-label="選擇 AI 陣容">
-              <option value="fast_council">⚡ 最新極速（3 AI 驗證）</option>
-              <option value="flagship_council">🏆 最新旗艦（3 AI 驗證）</option>
-              <option value="single_fast">🚀 單一主力秒回</option>
-              <option value="free_council">🆓 免費 3 AI 驗證</option>
+              <option value="free_council">🆓 免費最強大參數（3 AI）</option>
+              <option value="free_single">🆓 免費單一強模型秒回</option>
+              <option value="fast_council">⚡ 付費極速（3 AI 驗證）</option>
+              <option value="flagship_council">🏆 付費旗艦（3 AI 驗證）</option>
+              <option value="single_fast">🚀 付費單一主力秒回</option>
             </select>
 
             <!-- Send / Stop Button -->
@@ -219,7 +220,7 @@
         <div>• <strong>最新極速</strong>：Gemini 3.7 Flash ＋ GPT-6 Luna ＋ DeepSeek V4.1 Flash → Claude Sonnet 5.6 查核定稿</div>
         <div>• <strong>最新旗艦</strong>：Gemini 4 Neon ＋ GPT-6.1 Terra ＋ Grok 4.7 → Claude Sonnet 5.6 查核定稿</div>
         <div>• <strong>單一主力</strong>：直接由 Claude Sonnet 5.6 秒回</div>
-        <div>• <strong>免費驗證</strong>：全程使用 <code class="bg-slate-200 px-1 rounded">openrouter/free</code>（0 元）</div>
+        <div>• <strong>免費最強大參數</strong>：鎖定 Gemma 4 31B ＋ Nemotron 3.5 Super 120B → Nemotron 3 Ultra 550B 查核定稿（避開小笨模型，0 元）</div>
       </div>
 
       <div id="testResultBox" class="hidden rounded-xl px-3 py-2 text-xs font-medium"></div>
@@ -276,18 +277,25 @@
         single: { name: 'Claude Sonnet 5.6', model: 'anthropic/claude-sonnet-5.6' }
       },
       free_council: {
-        label: '🆓 免費 3 AI 驗證',
-        parallel: false,
+        label: '🆓 免費最強大參數（3 AI）',
+        parallel: true,
+        isFree: true,
         experts: [
-          { name: '免費 AI A（結構分析）', model: 'openrouter/free', angle: '拆解問題、提出清晰建議' },
-          { name: '免費 AI B（實務挑錯）', model: 'openrouter/free', angle: '挑出盲點與不合理之處' }
+          { name: 'Google Gemma 4 (31B)', model: 'google/gemma-4-31b-it:free', angle: '中文表達自然、結構清晰、重點明確' },
+          { name: 'Nemotron 3.5 Super (120B)', model: 'nvidia/nemotron-3.5-super-vl:free', angle: '實務挑錯、補充盲點與可行細節' }
         ],
-        verifier: { name: '免費查核統整', model: 'openrouter/free' }
+        verifier: { name: 'Nemotron 3 Ultra (550B)', model: 'nvidia/nemotron-3-ultra-550b-a55b:free', visionModel: 'google/gemma-4-31b-it:free' }
+      },
+      free_single: {
+        label: '🆓 免費單一強模型秒回',
+        parallel: false,
+        isFree: true,
+        single: { name: 'Nemotron 3.5 Super (120B)', model: 'nvidia/nemotron-3.5-super-vl:free' }
       }
     };
 
     let state = {
-      lineup: 'fast_council',
+      lineup: 'free_council',
       webSearch: false,
       messages: [] // { id, role: 'user'|'assistant', text, images:[], doc:{name,meta,content}|null, deliberations:[], statusText, errorText, lineupLabel, webUsed }
     };
@@ -498,7 +506,17 @@
         if (res.status === 401) throw new Error('API Key 無效（401）');
         if (res.status === 402) throw new Error('OpenRouter 餘額不足（402）：使用「最新極速／旗艦」或「聯網搜尋」需在 OpenRouter Credits 儲值小額點數（例如 $5），或可先切到右下角「🆓 免費 3 AI 驗證」並關閉聯網。');
         if (res.status === 404) throw new Error('找不到可用模型（404）：若用免費模式，請至 OpenRouter → Settings → Privacy 開啟免費模型權限。');
-        if (res.status === 429) throw new Error('超過免費頻率上限（429），請稍等 10 秒再試，或改用最新付費陣容。');
+        if (retryLeft > 0 && (res.status === 429 || res.status === 502 || res.status === 503) && model.includes(':free')) {
+          const bigFreeChain = [
+            'nvidia/nemotron-3.5-super-vl:free',
+            'google/gemma-4-31b-it:free',
+            'nvidia/nemotron-3-ultra-550b-a55b:free'
+          ];
+          const alt = bigFreeChain.find(m => m !== model) || 'nvidia/nemotron-3.5-super-vl:free';
+          await new Promise(r => setTimeout(r, 2000));
+          return callOpenRouter({ model: alt, messages, useWeb, onChunk, retryLeft: retryLeft - 1 });
+        }
+        if (res.status === 429) throw new Error('目前免費大參數模型尖峰壅塞（429），請等 10 秒再試，或切到付費極速陣容。');
         throw new Error(data?.error?.message || `OpenRouter 錯誤（HTTP ${res.status}）`);
       }
 
@@ -683,8 +701,11 @@ ${summary}
 2. 直接輸出最清晰、可直接使用的最終答案（不用囉嗦過程）；
 3. 若有無法 100% 確認的即時資訊或關鍵取捨，在最後用 1–2 句簡短提醒即可。`;
 
+          const verifierModel = (userMsg.images.length > 0 && lineup.verifier.visionModel)
+            ? lineup.verifier.visionModel
+            : lineup.verifier.model;
           const finalRes = await callOpenRouter({
-            model: lineup.verifier.model,
+            model: verifierModel,
             useWeb: state.webSearch,
             messages: [{ role: 'user', content: buildUserContent(verifierPrompt, userMsg.images) }],
             onChunk: (partial) => {
