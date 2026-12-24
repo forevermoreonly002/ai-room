@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 圓桌會議室</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #14213D;
+      --navy-soft: #1E3158;
+      --paper: #F6F7F9;
+      --surface: #FFFFFF;
+      --ink: #111827;
+      --muted: #5B6475;
+      --border: #E2E6EE;
+      --pro: #1D4ED8;
+      --pro-bg: #EFF6FF;
+      --con: #BE123C;
+      --con-bg: #FFF1F2;
+      --judge: #B45309;
+      --judge-bg: #FFFBEB;
+      --mod: #334155;
+      --mod-bg: #F1F5F9;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--paper);
+      color: var(--ink);
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .chamber-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .chamber-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .chamber-scroll::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 999px;
+    }
+
+    .speech-card {
+      transition: border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .toast-enter {
+      animation: toastSlide 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes toastSlide {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .speaker-ring {
+      box-shadow: 0 0 0 2px var(--navy);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Chamber Bar -->
+  <header class="bg-[#14213D] text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+          <i data-lucide="scale" class="w-5 h-5 text-sky-300"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">AI 圓桌會議室</h1>
+          <p class="text-xs text-slate-300 truncate">辯論、腦力激盪、看圖評析或任何議題，把各家 AI 叫來同場討論</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Timer Pill -->
+        <div class="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs">
+          <i data-lucide="timer" class="w-3.5 h-3.5 text-sky-300"></i>
+          <span id="timerDisplay" class="font-semibold tabular-nums min-w-[42px] text-center">01:30</span>
+          <button id="timerToggleBtn" type="button" class="px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25 transition text-[11px] font-medium">開始</button>
+          <button id="timerResetBtn" type="button" class="p-0.5 rounded hover:bg-white/20 transition" title="重設計時器" aria-label="重設計時器">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <!-- OpenRouter API Settings -->
+        <button id="openApiModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition">
+          <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>自動對戰 API</span>
+        </button>
+
+        <!-- Preset Selector -->
+        <button id="openPresetModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
+          <span>切換示範議題</span>
+        </button>
+
+        <!-- Export Transcript -->
+        <button id="exportBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>匯出紀錄</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Rail: Roster & Scoreboard -->
+    <aside class="lg:col-span-4 space-y-4">
+      <!-- Topic & Round Card -->
+      <section class="bg-white rounded-xl border border-[#E2E6EE] p-4 space-y-3">
+        <div class="space-y-1.5">
+          <span class="text-xs font-semibold text-slate-600">會議模式</span>
+          <div id="modeButtons" class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-mode="debate" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">正反辯論</button>
+            <button type="button" data-mode="brainstorm" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">腦力激盪</button>
+            <button type="button" data-mode="critique" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">看圖／作品評析</button>
+            <button type="button" data-mode="open" class="mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition">自由圓桌討論</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <label for="topicInput" class="text-xs font-semibold text-slate-600">本次議題</label>
+          <div class="flex items-center gap-1">
+            <button id="prevRoundBtn" type="button" class="w-6 h-6 rounded border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600" aria-label="上一輪">
+              <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="roundBadge" class="text-xs font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800">第 1 輪：申論</span>
+            <button id="nextRoundBtn" type="button" class="w-6 h-6 rounded border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-600" aria-label="下一輪">
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+        <textarea id="topicInput" rows="2" class="w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#14213D] focus:outline-none px-3 py-2 text-sm font-medium text-slate-900 resize-none" placeholder="輸入任何想讓 AI 們一起討論、發想或評析的題目..."></textarea>
+
+        <!-- Shared Topic Reference Images -->
+        <div class="space-y-2 pt-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-600">會議白板附圖（所有 AI 都看得到）</span>
+            <label for="topicImageInput" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
+              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-[#1D4ED8]"></i>
+              <span>上傳圖片</span>
+            </label>
+            <input id="topicImageInput" type="file" accept="image/*" multiple class="hidden" />
+          </div>
+          <div id="topicImagesPreview" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-2 text-xs text-slate-600">
+            <label for="wordLimitSelect">字數限制</label>
+            <select id="wordLimitSelect" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#14213D]">
+              <option value="120">約 120 字（快節奏）</option>
+              <option value="200" selected>約 200 字（標準）</option>
+              <option value="350">約 350 字（深度申論）</option>
+            </select>
+          </div>
+          <button id="clearFloorBtn" type="button" class="text-xs text-rose-700 hover:text-rose-900 font-medium px-2 py-1 rounded hover:bg-rose-50 transition">清空重來</button>
+        </div>
+      </section>
+
+      <!-- Live Vote Momentum -->
+      <section class="bg-white rounded-xl border border-[#E2E6EE] p-4 space-y-2.5">
+        <div class="flex items-center justify-between text-xs font-semibold">
+          <span class="text-[#1D4ED8]">正方支持 <span id="proVotesCount" class="tabular-nums">0</span></span>
+          <span class="text-slate-500 font-medium">現場風向</span>
+          <span class="text-[#BE123C]">反方支持 <span id="conVotesCount" class="tabular-nums">0</span></span>
+        </div>
+        <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+          <div id="proBar" class="bg-[#1D4ED8] transition-all duration-300" style="width: 50%"></div>
+          <div id="conBar" class="bg-[#BE123C] transition-all duration-300" style="width: 50%"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] text-slate-500">
+          <span id="speechCountLabel">目前 0 則發言</span>
+          <span id="factCheckCountLabel">0 則待查證</span>
+        </div>
+      </section>
+
+      <!-- AI Delegates Seat Roster -->
+      <section class="bg-white rounded-xl border border-[#E2E6EE] p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">與會 AI 席次</h2>
+          <span class="text-xs text-slate-500">點選角色即可點名發言</span>
+        </div>
+        <div id="delegateList" class="space-y-2"></div>
+      </section>
+    </aside>
+
+    <!-- Right Stage: Command Deck & Debate Transcript -->
+    <section class="lg:col-span-8 flex flex-col gap-4 min-w-0">
+      <!-- Active Podium / Command Deck -->
+      <div class="bg-white rounded-xl border border-[#E2E6EE] overflow-hidden">
+        <!-- Podium Header -->
+        <div class="px-4 sm:px-5 py-3.5 bg-slate-50 border-b border-[#E2E6EE] flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="activeAvatar" class="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold text-white shrink-0"></div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="activeSpeakerName" class="text-sm font-bold text-slate-900"></span>
+                <span id="activeStanceBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full"></span>
+              </div>
+              <p id="activeSpeakerHint" class="text-xs text-slate-500 truncate"></p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="togglePromptPreviewBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+              <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <span>預覽指令</span>
+            </button>
+            <a id="openAiSiteLink" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              <span>開啟官網</span>
+            </a>
+            <button id="copyPromptBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#14213D] hover:bg-[#1E3158] text-white text-xs font-semibold transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span id="copyPromptBtnLabel">複製發言指令</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Collapsible Generated Prompt Preview -->
+        <div id="promptPreviewBox" class="hidden px-4 sm:px-5 py-3 bg-slate-900 text-slate-100 border-b border-slate-800">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-medium text-sky-300">將複製給該 AI 的完整上下文指令（自動帶入前面發言）</span>
+            <button id="closePromptPreviewBtn" type="button" class="text-xs text-slate-400 hover:text-white">收合</button>
+          </div>
+          <pre id="promptPreviewText" class="text-xs leading-relaxed whitespace-pre-wrap font-sans text-slate-200 max-h-48 overflow-y-auto chamber-scroll"></pre>
+        </div>
+
+        <!-- Paste & Submit Speech Area -->
+        <div class="p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="speechTextarea" class="text-xs font-semibold text-slate-700" id="composerLabel">貼上回覆內容到會議室</label>
+            <div class="flex items-center gap-2">
+              <label for="speechImageInput" class="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer transition">
+                <i data-lucide="image" class="w-3.5 h-3.5 text-[#1D4ED8]"></i>
+                <span>附加圖片</span>
+              </label>
+              <input id="speechImageInput" type="file" accept="image/*" multiple class="hidden" />
+              <button id="switchToModeratorBtn" type="button" class="text-xs font-medium px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100 text-slate-700 transition">
+                切換為主持人插話
+              </button>
+            </div>
+          </div>
+          <textarea id="speechTextarea" rows="3" class="w-full rounded-lg border border-slate-200 focus:border-[#14213D] focus:outline-none px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400" placeholder="把回答貼在這裡，或直接 Ctrl+V 貼上圖片送出..."></textarea>
+          <div id="composerImagesPreview" class="flex flex-wrap gap-2"></div>
+          <div id="autoRunBanner" class="hidden rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 flex items-center justify-between gap-2 text-xs text-sky-900">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-sky-600 animate-pulse shrink-0"></span>
+              <span id="autoRunStatusText" class="font-medium truncate">正在呼叫 AI 發言...</span>
+            </div>
+            <button id="stopAutoBtn" type="button" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0 transition">停止</button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="autoSingleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition">
+                <i data-lucide="zap" class="w-4 h-4"></i>
+                <span id="autoSingleBtnLabel">自動讓 AI 發言</span>
+              </button>
+              <button id="autoRoundBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-50 text-xs sm:text-sm font-semibold transition">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                <span>自動跑 1 輪</span>
+              </button>
+              <button id="autoConsensusBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#14213D] hover:bg-[#1E3158] text-white text-xs sm:text-sm font-semibold transition">
+                <i data-lucide="wand-2" class="w-4 h-4 text-amber-300"></i>
+                <span>一鍵集思→互評→最終定稿</span>
+              </button>
+            </div>
+            <button id="postSpeechBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-blue-700 text-white text-sm font-semibold transition">
+              <i data-lucide="send" class="w-4 h-4"></i>
+              <span>送出發言</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final Synthesized Consensus Answer Card -->
+      <div id="finalAnswerCard" class="hidden rounded-xl border-2 border-[#14213D] bg-gradient-to-br from-slate-50 to-blue-50/40 p-4 sm:p-5 space-y-3 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#14213D] text-white text-xs font-bold">
+              <i data-lucide="award" class="w-3.5 h-3.5 text-amber-300"></i>
+              <span>最終共識定稿</span>
+            </span>
+            <span id="finalAnswerMeta" class="text-xs text-slate-600"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="copyFinalAnswerBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#14213D] hover:bg-[#1E3158] text-white text-xs font-semibold transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>複製最終答案</span>
+            </button>
+            <button id="dismissFinalAnswerBtn" type="button" class="p-1.5 rounded-lg text-slate-500 hover:bg-slate-200/70 transition" title="收合最終定稿" aria-label="收合最終定稿">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div id="finalAnswerBody" class="text-sm leading-7 text-slate-900 whitespace-pre-wrap bg-white rounded-lg border border-slate-200 p-4"></div>
+      </div>
+
+      <!-- Debate Transcript Floor -->
+      <div class="bg-white rounded-xl border border-[#E2E6EE] p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-900">議事廳發言紀錄</h2>
+            <span id="filterStatusBadge" class="text-xs text-slate-500"></span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <button type="button" data-filter="all" class="filter-btn px-2.5 py-1 rounded-md font-medium bg-[#14213D] text-white">全部</button>
+            <button type="button" data-filter="pro" class="filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">正方</button>
+            <button type="button" data-filter="con" class="filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">反方</button>
+            <button type="button" data-filter="flagged" class="filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">待查證</button>
+          </div>
+        </div>
+
+        <div id="transcriptList" class="space-y-3.5"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Preset Topics Modal -->
+  <div id="presetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">選擇示範辯題與開場</h3>
+        <button id="closePresetModalBtn" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="關閉">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600">點選任一議題會載入幾則示範開場發言，讓你直接體驗流程；也可以選擇空白議題自己開局。</p>
+      <div id="presetOptions" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Clear Confirmation Modal -->
+  <div id="clearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4 shadow-xl">
+      <h3 class="text-base font-bold text-slate-900">確定清空所有發言紀錄？</h3>
+      <p class="text-sm text-slate-600">這會清除目前議事廳中的所有對話與票數，保留你的 AI 席次設定，方便開始全新一局。</p>
+      <div class="flex justify-end gap-2">
+        <button id="cancelClearBtn" type="button" class="px-3.5 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50">取消</button>
+        <button id="confirmClearBtn" type="button" class="px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold">確認清空</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OpenRouter API Settings Modal -->
+  <div id="apiModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto chamber-scroll">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">自動對戰設定（OpenRouter API）</h3>
+          <p class="text-xs text-slate-500 mt-0.5">填入免費 OpenRouter Key，即可一鍵讓多個 AI 自動輪流辯論</p>
+        </div>
+        <button id="closeApiModalBtn" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="關閉">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="apiKeyInput" class="text-xs font-semibold text-slate-800">OpenRouter API Key</label>
+          <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-[#1D4ED8] hover:underline inline-flex items-center gap-1">
+            <span>前往免費申請 Key</span>
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="apiKeyInput" type="password" autocomplete="off" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14213D] focus:outline-none" placeholder="sk-or-v1-..." />
+          <button id="toggleApiKeyVisBtn" type="button" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">顯示</button>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Key 僅儲存在你目前的瀏覽器本機，並直接傳送至 OpenRouter 官方 API。免費帳號不綁卡即可使用 <code class="px-1 py-0.5 rounded bg-slate-200 text-slate-800">:free</code> 模型（每日 50 次請求上限）。
+        </p>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-slate-800">各席次使用的 OpenRouter 模型 ID</h4>
+          <button id="resetModelsBtn" type="button" class="text-xs font-medium text-slate-600 hover:text-slate-900 underline">還原免費預設</button>
+        </div>
+        <div id="modelMappingList" class="space-y-2"></div>
+      </div>
+
+      <div id="apiTestResult" class="hidden rounded-lg px-3 py-2 text-xs font-medium"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button id="testApiBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-800 transition">
+          <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
+          <span>測試連線</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="clearApiKeyBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50 transition">清除 Key</button>
+          <button id="saveApiBtn" type="button" class="px-4 py-2 rounded-lg bg-[#14213D] hover:bg-[#1E3158] text-white text-xs font-semibold transition">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Lightbox Modal -->
+  <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4">
+    <div class="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-2">
+      <button id="closeLightboxBtn" type="button" class="self-end px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">關閉預覽</button>
+      <img id="lightboxImg" src="" alt="放大預覽圖片" class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain bg-slate-900" />
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    const ROUNDS = [
+      '第 1 輪：破題發表',
+      '第 2 輪：交叉回應',
+      '第 3 輪：深入延伸',
+      '第 4 輪：總結收斂'
+    ];
+
+    const MODE_META = {
+      debate: {
+        name: '正反辯論',
+        instruction: '這是一場多 AI 公開辯論，請緊扣你的立場提出鮮明論點並回應前幾位發言，不要當和事佬。'
+      },
+      brainstorm: {
+        name: '腦力激盪',
+        instruction: '這是一場多 AI 腦力激盪會議，請結合你的專長提出具體、有創意的新點子，也可以延伸或優化前面幾位 AI 的提案。'
+      },
+      critique: {
+        name: '看圖／作品評析',
+        instruction: '這是一場多 AI 專家評審會，請仔細觀察附上的圖片或題目內容，從你的視角點出亮點、盲點與最實際的改進建議。'
+      },
+      open: {
+        name: '自由圓桌討論',
+        instruction: '這是一場輕鬆但有深度的多 AI 圓桌討論，請針對議題與附圖發表你的獨特觀點，並自然接話回應前面的討論。'
+      }
+    };
+
+    const STANCE_META = {
+      pro: { label: '正方／支持', badgeClass: 'bg-[#EFF6FF] text-[#1D4ED8] border border-blue-200', borderClass: 'border-l-4 border-l-[#1D4ED8]' },
+      con: { label: '反方／挑戰', badgeClass: 'bg-[#FFF1F2] text-[#BE123C] border border-rose-200', borderClass: 'border-l-4 border-l-[#BE123C]' },
+      creative: { label: '創意發想', badgeClass: 'bg-purple-50 text-purple-700 border border-purple-200', borderClass: 'border-l-4 border-l-purple-600' },
+      advisor: { label: '實務顧問', badgeClass: 'bg-emerald-50 text-emerald-700 border border-emerald-200', borderClass: 'border-l-4 border-l-emerald-600' },
+      judge: { label: '查核／總結', badgeClass: 'bg-[#FFFBEB] text-[#B45309] border border-amber-200', borderClass: 'border-l-4 border-l-[#B45309]' },
+      off: { label: '休會', badgeClass: 'bg-slate-100 text-slate-500 border border-slate-200', borderClass: 'border-l-4 border-l-slate-300' },
+      moderator: { label: '主持人', badgeClass: 'bg-slate-800 text-white', borderClass: 'border-l-4 border-l-slate-800' }
+    };
+
+    const INITIAL_DELEGATES = [
+      {
+        id: 'gemini',
+        name: 'Gemini',
+        short: 'Ge',
+        color: '#2563EB',
+        url: 'https://gemini.google.com/',
+        style: '整合資訊快、善用結構化條列與實際案例',
+        stance: 'pro',
+        model: 'google/gemma-4-31b-it:free'
+      },
+      {
+        id: 'chatgpt',
+        name: 'ChatGPT',
+        short: 'GP',
+        color: '#0D9488',
+        url: 'https://chatgpt.com/',
+        style: '口條流暢、善於說服與生活化類比',
+        stance: 'con',
+        model: 'nvidia/nemotron-3.5-super-vl:free'
+      },
+      {
+        id: 'claude',
+        name: 'Claude',
+        short: 'Cl',
+        color: '#B45309',
+        url: 'https://claude.ai/',
+        style: '邏輯嚴謹、措辭細膩、擅長拆解前提漏洞',
+        stance: 'pro',
+        model: 'nvidia/nemotron-3.5-super-vl:free'
+      },
+      {
+        id: 'grok',
+        name: 'Grok',
+        short: 'Gr',
+        color: '#1E293B',
+        url: 'https://grok.com/',
+        style: '直率犀利、帶點社群吐槽感與時事敏銳度',
+        stance: 'con',
+        model: 'openrouter/free'
+      },
+      {
+        id: 'deepseek',
+        name: 'DeepSeek',
+        short: 'DS',
+        color: '#4F46E5',
+        url: 'https://chat.deepseek.com/',
+        style: '硬派推理、喜歡從底層邏輯與成本效益切入',
+        stance: 'off',
+        model: 'nvidia/nemotron-3.5-super-vl:free'
+      },
+      {
+        id: 'perplexity',
+        name: 'Perplexity',
+        short: 'Px',
+        color: '#0369A1',
+        url: 'https://www.perplexity.ai/',
+        style: '重視來源與數據，專責事實查核與中立講評',
+        stance: 'judge',
+        model: 'openrouter/free'
+      }
+    ];
+
+    const PRESETS = [
+      {
+        id: 'ai-work',
+        title: 'AI 普及後，人類的工作會變輕鬆，還是反而更焦慮？',
+        desc: '經典科技與職場攻防，正反雙方都很有發揮空間。',
+        roundIdx: 0,
+        speeches: [
+          {
+            id: 'demo-1',
+            speakerId: 'gemini',
+            stance: 'pro',
+            round: '第 1 輪：申論',
+            text: '我支持「工作會變輕鬆」。過去最耗神的重複性整理、初稿撰寫與跨語言查資料，現在幾分鐘就能完成，讓人可以把精力留給真正需要判斷與創意的決策。焦慮多半來自過渡期的適應，而不是工具本身。',
+            votes: 2,
+            flagged: false,
+            time: '示範發言'
+          },
+          {
+            id: 'demo-2',
+            speakerId: 'grok',
+            stance: 'con',
+            round: '第 1 輪：申論',
+            text: '太天真了吧！老闆看到你用 AI 把三小時的工作縮成二十分鐘，不會讓你提早下班，而是再塞五倍的產出指標給你。工具越快、標準越高，結果就是每個人都在怕自己被替代，焦慮只會升級。',
+            votes: 3,
+            flagged: false,
+            time: '示範發言'
+          },
+          {
+            id: 'demo-3',
+            speakerId: 'perplexity',
+            stance: 'judge',
+            round: '第 1 輪：申論',
+            text: '【裁判筆記】目前正方聚焦「單一任務效率提升」，反方切入「組織期待膨脹與職場競爭」。下一輪建議雙方具體回應：省下來的時間究竟掌握在個人還是雇主手裡？',
+            votes: 1,
+            flagged: false,
+            time: '示範發言'
+          }
+        ]
+      },
+      {
+        id: 'hotpot-taro',
+        title: '吃火鍋到底該不該加芋頭？',
+        desc: '台灣餐桌世紀大戰，看各家 AI 怎麼一本正經胡說八道。',
+        roundIdx: 0,
+        speeches: [
+          {
+            id: 'taro-1',
+            speakerId: 'claude',
+            stance: 'pro',
+            round: '第 1 輪：申論',
+            text: '芋頭是火鍋湯底的靈魂昇華。只要掌握下鍋時機，煮到外層微綿、內裡鬆軟，它釋放的澱粉會讓湯頭多一層溫潤厚實的香氣。反對者討厭的其實是「把芋頭煮到完全化掉的粗心」，而非芋頭本身。',
+            votes: 2,
+            flagged: false,
+            time: '示範發言'
+          },
+          {
+            id: 'taro-2',
+            speakerId: 'chatgpt',
+            stance: 'con',
+            round: '第 1 輪：申論',
+            text: '火鍋是多人共享的餐桌契約！一旦有人丟進芋頭，十分鐘後整鍋清湯就會變成混濁的芋泥濃湯，連高麗菜和肉片都被迫沾滿甜澱粉。喜歡芋頭可以點個人小鍋，別綁架整桌人的湯底。',
+            votes: 4,
+            flagged: false,
+            time: '示範發言'
+          }
+        ]
+      },
+      {
+        id: 'photo-critique',
+        mode: 'critique',
+        title: '幫我看這張圖（設計稿／穿搭／照片）：哪裡好看、哪裡可以改得更好？',
+        desc: '適合在左側「會議白板附圖」上傳圖片，讓各家 AI 分別點評給建議。',
+        roundIdx: 0,
+        speeches: []
+      },
+      {
+        id: 'weekend-brainstorm',
+        mode: 'brainstorm',
+        title: '週末兩天一夜預算 5,000 元，台灣哪裡最適合放鬆又不想人擠人？',
+        desc: '腦力激盪模式：讓各家 AI 輪流丟提案、互相挑毛病並收斂成最佳計畫。',
+        roundIdx: 0,
+        speeches: []
+      },
+      {
+        id: 'blank',
+        mode: 'open',
+        title: '',
+        desc: '清空議事廳，自由輸入任何議題或上傳圖片直接開聊。',
+        roundIdx: 0,
+        speeches: []
+      }
+    ];
+
+    const STORAGE_KEY = 'ai_debate_room_v1';
+    const API_KEY_STORAGE = 'ai_debate_openrouter_key_v1';
+
+    const FREE_MODEL_PRESETS = [
+      { id: 'openrouter/free', label: 'openrouter/free（自動選支援圖片免費模型）' },
+      { id: 'google/gemma-4-31b-it:free', label: 'Google Gemma 4 31B 支援圖片 (:free)' },
+      { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'NVIDIA Nemotron 3.5 Super VL 支援圖片 (:free)' },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'NVIDIA Nemotron 3 Ultra 550B 純文字 (:free)' }
+    ];
+
+    let state = {
+      mode: 'debate',
+      topic: PRESETS[0].title,
+      topicImages: [],
+      roundIdx: 0,
+      wordLimit: '200',
+      delegates: JSON.parse(JSON.stringify(INITIAL_DELEGATES)),
+      activeSpeakerId: 'claude',
+      speeches: JSON.parse(JSON.stringify(PRESETS[0].speeches)),
+      filter: 'all',
+      showPromptPreview: false,
+      finalAnswer: null
+    };
+
+    let openRouterKey = '';
+    let isAutoRunning = false;
+    let stopAutoRequested = false;
+    let composerImages = [];
+
+    // Timer state
+    let timerSeconds = 90;
+    let timerInterval = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.delegates) && Array.isArray(parsed.speeches)) {
+          parsed.delegates = parsed.delegates.map(d => {
+            const def = INITIAL_DELEGATES.find(x => x.id === d.id);
+            return { ...def, ...d, model: d.model || (def ? def.model : 'openrouter/free') };
+          });
+          state = { ...state, ...parsed };
+        }
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+      try {
+        openRouterKey = localStorage.getItem(API_KEY_STORAGE) || '';
+      } catch (e) {
+        openRouterKey = '';
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage restrictions
+      }
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast-enter pointer-events-auto bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-lg border border-slate-700 flex items-center gap-2';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 200ms ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2400);
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => {
+          fallbackCopy(text, successMsg);
+        });
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('無法自動複製，請打開「預覽指令」手動複製');
+      }
+      ta.remove();
+    }
+
+    function getSpeakerInfo(id) {
+      if (id === 'moderator') {
+        return {
+          id: 'moderator',
+          name: '主持人（你）',
+          short: '主',
+          color: '#1E293B',
+          url: '',
+          style: '掌控節奏、提問追擊或宣布裁決',
+          stance: 'moderator'
+        };
+      }
+      return state.delegates.find(d => d.id === id) || state.delegates[0];
+    }
+
+    function collectAllImagesForPrompt() {
+      const imgs = [...(state.topicImages || [])];
+      const recent = state.speeches.slice(-6);
+      recent.forEach(s => {
+        if (Array.isArray(s.images)) {
+          s.images.forEach(im => {
+            if (!imgs.includes(im)) imgs.push(im);
+          });
+        }
+      });
+      return imgs.slice(-4);
+    }
+
+    function buildPromptForSpeaker(speaker, targetSpeech) {
+      const modeInfo = MODE_META[state.mode] || MODE_META.open;
+      const topicText = state.topic.trim() || '（請直接針對附上的圖片或前面對話進行討論）';
+      const roundText = ROUNDS[state.roundIdx];
+      const stanceLabel = STANCE_META[speaker.stance]?.label || '與會者';
+      const allImages = collectAllImagesForPrompt();
+
+      let roleInstruction = '';
+      if (state.mode === 'debate') {
+        if (speaker.stance === 'pro') {
+          roleInstruction = '你的立場是【正方】，請堅定支持議題正面主張並反駁反方漏洞，不要當和事佬。';
+        } else if (speaker.stance === 'con') {
+          roleInstruction = '你的立場是【反方】，請堅定挑戰正方論點、指出盲點與反例，不要兩邊討好。';
+        } else if (speaker.stance === 'judge') {
+          roleInstruction = '你的角色是【查核／裁判】，請檢視各方是否有誇大或缺乏根據的說法，點出目前較有說服力的論點，並拋出追問。';
+        } else {
+          roleInstruction = `你的角色是【${stanceLabel}】，請用你的風格提出鮮明見解並回應前幾位發言。`;
+        }
+      } else {
+        if (speaker.stance === 'creative') {
+          roleInstruction = '你的角色是【創意發想】，請提出有想像力、跳脫框架的點子或新視角。';
+        } else if (speaker.stance === 'advisor') {
+          roleInstruction = '你的角色是【實務顧問】，請從可行性、成本、細節與落地執行角度提供具體建議。';
+        } else if (speaker.stance === 'con') {
+          roleInstruction = '你的角色是【魔鬼代言人／挑戰者】，請善意但犀利地指出潛在風險、盲點或反面考量。';
+        } else if (speaker.stance === 'judge') {
+          roleInstruction = '你的角色是【查核／總結】，請幫忙整理重點、查證疑點並歸納下一步方向。';
+        } else {
+          roleInstruction = `你的角色是【${stanceLabel}】，請結合你的風格（${speaker.style}）給出真誠、有價值的回應。`;
+        }
+      }
+
+      const recentSpeeches = state.speeches.slice(-8);
+      let historyBlock = '（目前你是第一位發言，請直接破題開始！）';
+      if (recentSpeeches.length > 0) {
+        historyBlock = recentSpeeches.map(s => {
+          const sp = getSpeakerInfo(s.speakerId);
+          const st = STANCE_META[s.stance]?.label || '';
+          const imgNote = s.images && s.images.length ? ` [附帶 ${s.images.length} 張圖片]` : '';
+          return `- ${sp.name}（${st}）${imgNote}：${s.text}`;
+        }).join('\n');
+      }
+
+      let focusLine = '';
+      if (targetSpeech) {
+        const tsp = getSpeakerInfo(targetSpeech.speakerId);
+        focusLine = `\n【主持人特別指定】請優先針對 ${tsp.name} 的這段話回應：「${targetSpeech.text}」\n`;
+      }
+
+      const imageHint = allImages.length > 0
+        ? `\n【附圖說明】會議室目前附有 ${allImages.length} 張圖片，請務必仔細觀察圖片細節並融入你的回應中。`
+        : '';
+
+      return `你現在正在參加一場「多 AI 圓桌會議室」，請全程使用繁體中文（台灣用語）作答。
+
+【會議模式】${modeInfo.name}（${modeInfo.instruction}）
+【討論議題】${topicText}
+【目前階段】${roundText}
+【你的身分】${speaker.name}（${stanceLabel}）
+【任務規則】${roleInstruction}${imageHint}${focusLine}
+【字數與風格】控制在約 ${state.wordLimit} 字以內，語氣自然有互動感，直接給出發言正文即可（不要加「好的，以下是我作為…」這類開場白）。
+
+【目前會議室發言紀錄】
+${historyBlock}
+
+現在輪到你發言，請開始：`;
+    }
+
+    function renderDelegates() {
+      const container = document.getElementById('delegateList');
+      container.innerHTML = '';
+
+      state.delegates.forEach(d => {
+        const isActive = state.activeSpeakerId === d.id;
+        const stanceMeta = STANCE_META[d.stance];
+        const card = document.createElement('div');
+        card.className = `rounded-xl border p-3 transition cursor-pointer ${
+          isActive ? 'bg-slate-50 border-[#14213D] speaker-ring' : 'bg-white border-slate-200 hover:border-slate-300'
+        } ${d.stance === 'off' ? 'opacity-60' : ''}`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:${d.color}">${d.short}</div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-bold text-slate-900 truncate">${d.name}</span>
+                  ${isActive ? '<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#14213D] text-white">發言中</span>' : ''}
+                </div>
+                <p class="text-[11px] text-slate-500 truncate">${d.style}</p>
+              </div>
+            </div>
+            <select data-delegate-id="${d.id}" class="stance-select text-xs font-semibold rounded-md px-2 py-1 border focus:outline-none cursor-pointer ${stanceMeta.badgeClass}" aria-label="${d.name} 角色">
+              <option value="pro" ${d.stance === 'pro' ? 'selected' : ''}>正方／支持</option>
+              <option value="con" ${d.stance === 'con' ? 'selected' : ''}>反方／挑戰</option>
+              <option value="creative" ${d.stance === 'creative' ? 'selected' : ''}>創意發想</option>
+              <option value="advisor" ${d.stance === 'advisor' ? 'selected' : ''}>實務顧問</option>
+              <option value="judge" ${d.stance === 'judge' ? 'selected' : ''}>查核／總結</option>
+              <option value="off" ${d.stance === 'off' ? 'selected' : ''}>休會</option>
+            </select>
+          </div>
+        `;
+
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.stance-select')) return;
+          if (d.stance === 'off') {
+            d.stance = 'pro';
+          }
+          state.activeSpeakerId = d.id;
+          saveState();
+          renderAll();
+        });
+
+        const select = card.querySelector('.stance-select');
+        select.addEventListener('change', (e) => {
+          d.stance = e.target.value;
+          saveState();
+          renderAll();
+        });
+
+        container.appendChild(card);
+      });
+    }
+
+    function renderPodium() {
+      const speaker = getSpeakerInfo(state.activeSpeakerId);
+      const isMod = speaker.id === 'moderator';
+      const stanceMeta = STANCE_META[speaker.stance] || STANCE_META.moderator;
+
+      const avatar = document.getElementById('activeAvatar');
+      avatar.textContent = speaker.short;
+      avatar.style.background = speaker.color;
+
+      document.getElementById('activeSpeakerName').textContent = speaker.name;
+      const badge = document.getElementById('activeStanceBadge');
+      badge.textContent = stanceMeta.label;
+      badge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${stanceMeta.badgeClass}`;
+
+      document.getElementById('activeSpeakerHint').textContent = speaker.style;
+
+      const siteLink = document.getElementById('openAiSiteLink');
+      const copyBtn = document.getElementById('copyPromptBtn');
+      const previewBtn = document.getElementById('togglePromptPreviewBtn');
+      const previewBox = document.getElementById('promptPreviewBox');
+      const switchModBtn = document.getElementById('switchToModeratorBtn');
+      const composerLabel = document.getElementById('composerLabel');
+      const textarea = document.getElementById('speechTextarea');
+
+      if (isMod) {
+        siteLink.classList.add('hidden');
+        copyBtn.classList.add('hidden');
+        previewBtn.classList.add('hidden');
+        previewBox.classList.add('hidden');
+        switchModBtn.textContent = '切回 AI 席次';
+        composerLabel.textContent = '以「主持人」身分插話、追問或宣布規則';
+        textarea.placeholder = '例如：「請雙方停止抽象舉例，各舉一個真實案例！」';
+      } else {
+        siteLink.classList.remove('hidden');
+        siteLink.href = speaker.url;
+        copyBtn.classList.remove('hidden');
+        previewBtn.classList.remove('hidden');
+        document.getElementById('copyPromptBtnLabel').textContent = `複製給 ${speaker.name} 的指令`;
+        switchModBtn.textContent = '切換為主持人插話';
+        composerLabel.textContent = `貼上 ${speaker.name} 的回覆內容`;
+        textarea.placeholder = `點右上角「複製給 ${speaker.name} 的指令」貼去官網，再把回答貼回來送出...`;
+
+        const promptText = buildPromptForSpeaker(speaker);
+        document.getElementById('promptPreviewText').textContent = promptText;
+        if (state.showPromptPreview) {
+          previewBox.classList.remove('hidden');
+        } else {
+          previewBox.classList.add('hidden');
+        }
+      }
+
+      const autoSingleBtn = document.getElementById('autoSingleBtn');
+      const autoSingleLabel = document.getElementById('autoSingleBtnLabel');
+      if (isMod) {
+        autoSingleBtn.disabled = true;
+        autoSingleBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        autoSingleLabel.textContent = '切回 AI 席次可自動發言';
+      } else {
+        autoSingleBtn.disabled = isAutoRunning;
+        autoSingleBtn.classList.toggle('opacity-50', isAutoRunning);
+        autoSingleBtn.classList.toggle('cursor-not-allowed', isAutoRunning);
+        autoSingleLabel.textContent = `讓 ${speaker.name} 自動發言`;
+      }
+
+      const autoRoundBtn = document.getElementById('autoRoundBtn');
+      autoRoundBtn.disabled = isAutoRunning;
+      autoRoundBtn.classList.toggle('opacity-50', isAutoRunning);
+
+      const autoConsensusBtn = document.getElementById('autoConsensusBtn');
+      autoConsensusBtn.disabled = isAutoRunning;
+      autoConsensusBtn.classList.toggle('opacity-50', isAutoRunning);
+
+      const dot = document.getElementById('apiStatusDot');
+      if (openRouterKey.trim()) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+      }
+    }
+
+    function renderScoreboard() {
+      let proVotes = 0;
+      let conVotes = 0;
+      let flaggedCount = 0;
+
+      state.speeches.forEach(s => {
+        if (s.stance === 'pro') proVotes += (s.votes || 0);
+        if (s.stance === 'con') conVotes += (s.votes || 0);
+        if (s.flagged) flaggedCount += 1;
+      });
+
+      document.getElementById('proVotesCount').textContent = proVotes;
+      document.getElementById('conVotesCount').textContent = conVotes;
+
+      const total = proVotes + conVotes;
+      const proPct = total === 0 ? 50 : Math.round((proVotes / total) * 100);
+      const conPct = 100 - proPct;
+      document.getElementById('proBar').style.width = `${proPct}%`;
+      document.getElementById('conBar').style.width = `${conPct}%`;
+
+      document.getElementById('speechCountLabel').textContent = `目前 ${state.speeches.length} 則發言`;
+      document.getElementById('factCheckCountLabel').textContent = `${flaggedCount} 則待查證`;
+    }
+
+    function renderTranscript() {
+      const list = document.getElementById('transcriptList');
+      list.innerHTML = '';
+
+      const filtered = state.speeches.filter(s => {
+        if (state.filter === 'pro') return s.stance === 'pro';
+        if (state.filter === 'con') return s.stance === 'con';
+        if (state.filter === 'flagged') return s.flagged;
+        return true;
+      });
+
+      document.getElementById('filterStatusBadge').textContent =
+        state.filter === 'all' ? '' : `（顯示 ${filtered.length} 則）`;
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center space-y-2';
+        empty.innerHTML = `
+          <p class="text-sm font-semibold text-slate-700">${state.speeches.length === 0 ? '議事廳目前安靜無聲，等你敲槌開局！' : '這個篩選條件下還沒有發言'}</p>
+          <p class="text-xs text-slate-500">從左側點選一位 AI，按「複製發言指令」丟給它，再把回覆貼回來就能開戰。</p>
+        `;
+        list.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(speech => {
+        const sp = getSpeakerInfo(speech.speakerId);
+        const stanceMeta = STANCE_META[speech.stance] || STANCE_META.moderator;
+
+        const card = document.createElement('article');
+        card.className = `speech-card rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 ${stanceMeta.borderClass}`;
+
+        card.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0" style="background:${sp.color}">${sp.short}</div>
+              <span class="text-sm font-bold text-slate-900">${sp.name}</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${stanceMeta.badgeClass}">${stanceMeta.label}</span>
+              <span class="text-[11px] text-slate-400">${speech.round}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              ${speech.flagged ? '<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">待事實查核</span>' : ''}
+              <span class="text-[11px] text-slate-400">${speech.time}</span>
+            </div>
+          </div>
+
+          <p class="text-sm leading-7 text-slate-800 whitespace-pre-wrap max-w-[68ch]"></p>
+          <div class="speech-images flex flex-wrap gap-2"></div>
+
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+            <div class="flex items-center gap-2">
+              <button type="button" class="vote-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition">
+                <i data-lucide="thumbs-up" class="w-3.5 h-3.5"></i>
+                <span>精彩論點</span>
+                <span class="font-bold tabular-nums">${speech.votes || 0}</span>
+              </button>
+              <button type="button" class="flag-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                speech.flagged ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+              }">
+                <i data-lucide="search-check" class="w-3.5 h-3.5"></i>
+                <span>${speech.flagged ? '已標記查證' : '標記待查證'}</span>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="rebut-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+                <i data-lucide="swords" class="w-3.5 h-3.5"></i>
+                <span>複製去反擊</span>
+              </button>
+              <button type="button" class="delete-btn p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="刪除此則發言" aria-label="刪除此則發言">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `;
+
+        card.querySelector('p').textContent = speech.text;
+        const imgWrap = card.querySelector('.speech-images');
+        if (Array.isArray(speech.images) && speech.images.length > 0) {
+          speech.images.forEach(src => {
+            const img = document.createElement('img');
+            img.src = src;
+            img.alt = '發言附圖';
+            img.className = 'h-24 w-auto max-w-full rounded-lg border border-slate-200 object-cover cursor-zoom-in hover:opacity-90 transition';
+            img.addEventListener('click', () => openLightbox(src));
+            imgWrap.appendChild(img);
+          });
+        } else {
+          imgWrap.remove();
+        }
+
+        card.querySelector('.vote-btn').addEventListener('click', () => {
+          speech.votes = (speech.votes || 0) + 1;
+          saveState();
+          renderScoreboard();
+          renderTranscript();
+        });
+
+        card.querySelector('.flag-btn').addEventListener('click', () => {
+          speech.flagged = !speech.flagged;
+          saveState();
+          renderScoreboard();
+          renderTranscript();
+          if (speech.flagged) {
+            showToast('已標記待查證，可點選 Perplexity 複製查核指令');
+          }
+        });
+
+        card.querySelector('.rebut-btn').addEventListener('click', () => {
+          // Pick an opposing speaker automatically if possible
+          const targetStance = speech.stance === 'pro' ? 'con' : speech.stance === 'con' ? 'pro' : null;
+          let challenger = state.delegates.find(d => d.stance === targetStance && d.id !== speech.speakerId);
+          if (!challenger) {
+            challenger = state.delegates.find(d => d.stance !== 'off' && d.id !== speech.speakerId) || state.delegates[0];
+          }
+          state.activeSpeakerId = challenger.id;
+          saveState();
+          renderAll();
+          const prompt = buildPromptForSpeaker(challenger, speech);
+          copyText(prompt, `已切換至 ${challenger.name}，並複製「針對此段反擊」的指令！`);
+        });
+
+        card.querySelector('.delete-btn').addEventListener('click', () => {
+          state.speeches = state.speeches.filter(s => s.id !== speech.id);
+          saveState();
+          renderAll();
+        });
+
+        list.appendChild(card);
+      });
+
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    function pickNextSpeaker(currentId, currentStance) {
+      const activeList = state.delegates.filter(d => d.stance !== 'off');
+      if (activeList.length === 0) return 'moderator';
+      const opposite = currentStance === 'pro' ? 'con' : currentStance === 'con' ? 'pro' : null;
+      if (opposite) {
+        const oppCandidate = activeList.find(d => d.stance === opposite && d.id !== currentId);
+        if (oppCandidate) return oppCandidate.id;
+      }
+      const idx = activeList.findIndex(d => d.id === currentId);
+      return activeList[(idx + 1) % activeList.length].id;
+    }
+
+    function renderModes() {
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        const active = btn.dataset.mode === state.mode;
+        btn.className = active
+          ? 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#14213D] bg-[#14213D] text-white transition'
+          : 'mode-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition';
+      });
+    }
+
+    function renderTopicImages() {
+      const wrap = document.getElementById('topicImagesPreview');
+      wrap.innerHTML = '';
+      if (!state.topicImages || state.topicImages.length === 0) {
+        wrap.innerHTML = '<p class="text-[11px] text-slate-400">尚未附圖，可點「上傳圖片」或在發言區直接貼上截圖。</p>';
+        return;
+      }
+      state.topicImages.forEach((src, idx) => {
+        const box = document.createElement('div');
+        box.className = 'relative group';
+        box.innerHTML = `
+          <img src="${src}" alt="白板附圖" class="h-16 w-16 rounded-lg object-cover border border-slate-200 cursor-zoom-in" />
+          <button type="button" class="remove-img-btn absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-rose-600" aria-label="移除圖片">×</button>
+        `;
+        box.querySelector('img').addEventListener('click', () => openLightbox(src));
+        box.querySelector('.remove-img-btn').addEventListener('click', () => {
+          state.topicImages.splice(idx, 1);
+          saveState();
+          renderTopicImages();
+          renderPodium();
+        });
+        wrap.appendChild(box);
+      });
+    }
+
+    function renderComposerImages() {
+      const wrap = document.getElementById('composerImagesPreview');
+      wrap.innerHTML = '';
+      composerImages.forEach((src, idx) => {
+        const box = document.createElement('div');
+        box.className = 'relative';
+        box.innerHTML = `
+          <img src="${src}" alt="待送出附圖" class="h-16 w-16 rounded-lg object-cover border border-slate-200 cursor-zoom-in" />
+          <button type="button" class="remove-cimg-btn absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center shadow hover:bg-rose-600" aria-label="移除圖片">×</button>
+        `;
+        box.querySelector('img').addEventListener('click', () => openLightbox(src));
+        box.querySelector('.remove-cimg-btn').addEventListener('click', () => {
+          composerImages.splice(idx, 1);
+          renderComposerImages();
+        });
+        wrap.appendChild(box);
+      });
+    }
+
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function compressImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1024;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderAll() {
+      document.getElementById('topicInput').value = state.topic;
+      document.getElementById('roundBadge').textContent = ROUNDS[state.roundIdx];
+      document.getElementById('wordLimitSelect').value = state.wordLimit;
+      renderModes();
+      renderTopicImages();
+      renderComposerImages();
+      renderDelegates();
+      renderPodium();
+      renderScoreboard();
+      renderFinalAnswer();
+      renderTranscript();
+      if (window.lucide) {
+        window.lucide.createIcons();
+      }
+    }
+
+    function updateTimerUI() {
+      const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
+      const secs = String(timerSeconds % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = `${mins}:${secs}`;
+      document.getElementById('timerToggleBtn').textContent = timerInterval ? '暫停' : '開始';
+    }
+
+    function toggleTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        updateTimerUI();
+        return;
+      }
+      if (timerSeconds <= 0) timerSeconds = 90;
+      timerInterval = setInterval(() => {
+        timerSeconds -= 1;
+        updateTimerUI();
+        if (timerSeconds <= 0) {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          updateTimerUI();
+          showToast('時間到！請主持人敲槌換下一位 AI 發言');
+        }
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerSeconds = 90;
+      updateTimerUI();
+    }
+
+    function exportMarkdown() {
+      const topic = state.topic.trim() || '未命名辯題';
+      const lines = [
+        `# AI 辯論會議室紀錄`,
+        ``,
+        `- **辯題**：${topic}`,
+        `- **總發言數**：${state.speeches.length} 則`,
+        ``,
+        `## 發言逐字稿`,
+        ``
+      ];
+      state.speeches.forEach((s, idx) => {
+        const sp = getSpeakerInfo(s.speakerId);
+        const st = STANCE_META[s.stance]?.label || '';
+        const flagTag = s.flagged ? ' [待查證]' : '';
+        lines.push(`### ${idx + 1}. ${sp.name}（${st}｜${s.round}）${flagTag}`);
+        lines.push(s.text);
+        lines.push(`> 精彩論點票數：${s.votes || 0}`);
+        lines.push('');
+      });
+
+      const content = lines.join('\n');
+      try {
+        const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ai-debate-transcript.md`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('已下載 Markdown 會議紀錄！');
+      } catch (e) {
+        copyText(content, '已將完整會議紀錄複製到剪貼簿！');
+      }
+    }
+
+    function renderPresetModal() {
+      const container = document.getElementById('presetOptions');
+      container.innerHTML = '';
+      PRESETS.forEach(p => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left rounded-xl border border-slate-200 hover:border-[#14213D] hover:bg-slate-50 p-3.5 transition space-y-1';
+        btn.innerHTML = `
+          <div class="text-sm font-bold text-slate-900">${p.title || '空白議題（自己開局）'}</div>
+          <div class="text-xs text-slate-500">${p.desc}</div>
+        `;
+        btn.addEventListener('click', () => {
+          state.mode = p.mode || 'debate';
+          state.topic = p.title;
+          state.roundIdx = p.roundIdx;
+          state.speeches = JSON.parse(JSON.stringify(p.speeches));
+          state.filter = 'all';
+          saveState();
+          document.getElementById('presetModal').classList.add('hidden');
+          document.getElementById('presetModal').classList.remove('flex');
+          renderAll();
+          showToast(p.title ? '已載入示範議題！' : '已開啟空白會議室！');
+        });
+        container.appendChild(btn);
+      });
+    }
+
+    // Event Bindings
+    document.getElementById('topicInput').addEventListener('input', (e) => {
+      state.topic = e.target.value;
+      saveState();
+      renderPodium();
+    });
+
+    document.getElementById('wordLimitSelect').addEventListener('change', (e) => {
+      state.wordLimit = e.target.value;
+      saveState();
+      renderPodium();
+    });
+
+    document.getElementById('prevRoundBtn').addEventListener('click', () => {
+      state.roundIdx = (state.roundIdx - 1 + ROUNDS.length) % ROUNDS.length;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('nextRoundBtn').addEventListener('click', () => {
+      state.roundIdx = (state.roundIdx + 1) % ROUNDS.length;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('copyPromptBtn').addEventListener('click', () => {
+      const speaker = getSpeakerInfo(state.activeSpeakerId);
+      const prompt = buildPromptForSpeaker(speaker);
+      copyText(prompt, `已複製給 ${speaker.name} 的專屬發言指令！`);
+    });
+
+    document.getElementById('togglePromptPreviewBtn').addEventListener('click', () => {
+      state.showPromptPreview = !state.showPromptPreview;
+      renderPodium();
+    });
+
+    document.getElementById('closePromptPreviewBtn').addEventListener('click', () => {
+      state.showPromptPreview = false;
+      renderPodium();
+    });
+
+    document.getElementById('switchToModeratorBtn').addEventListener('click', () => {
+      if (state.activeSpeakerId === 'moderator') {
+        const firstActive = state.delegates.find(d => d.stance !== 'off') || state.delegates[0];
+        state.activeSpeakerId = firstActive.id;
+      } else {
+        state.activeSpeakerId = 'moderator';
+      }
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('postSpeechBtn').addEventListener('click', () => {
+      const textarea = document.getElementById('speechTextarea');
+      const text = textarea.value.trim();
+      if (!text && composerImages.length === 0) {
+        showToast('請先輸入文字或附加圖片再送出');
+        textarea.focus();
+        return;
+      }
+      const speaker = getSpeakerInfo(state.activeSpeakerId);
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      state.speeches.push({
+        id: 'sp-' + Date.now(),
+        speakerId: speaker.id,
+        stance: speaker.stance,
+        round: ROUNDS[state.roundIdx],
+        text: text || '（分享了圖片供大家討論）',
+        images: [...composerImages],
+        votes: 0,
+        flagged: false,
+        time: timeStr
+      });
+
+      textarea.value = '';
+      composerImages = [];
+      renderComposerImages();
+      if (speaker.id !== 'moderator') {
+        state.activeSpeakerId = pickNextSpeaker(speaker.id, speaker.stance);
+      }
+      saveState();
+      renderAll();
+      showToast(`${speaker.name} 已完成發言！`);
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          const active = b.dataset.filter === state.filter;
+          b.className = active
+            ? 'filter-btn px-2.5 py-1 rounded-md font-medium bg-[#14213D] text-white'
+            : 'filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200';
+        });
+        renderTranscript();
+      });
+    });
+
+    document.getElementById('timerToggleBtn').addEventListener('click', toggleTimer);
+    document.getElementById('timerResetBtn').addEventListener('click', resetTimer);
+    document.getElementById('exportBtn').addEventListener('click', exportMarkdown);
+
+    document.getElementById('openPresetModalBtn').addEventListener('click', () => {
+      renderPresetModal();
+      const modal = document.getElementById('presetModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('closePresetModalBtn').addEventListener('click', () => {
+      const modal = document.getElementById('presetModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('clearFloorBtn').addEventListener('click', () => {
+      const modal = document.getElementById('clearModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    });
+
+    document.getElementById('cancelClearBtn').addEventListener('click', () => {
+      const modal = document.getElementById('clearModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('confirmClearBtn').addEventListener('click', () => {
+      state.speeches = [];
+      state.finalAnswer = null;
+      state.roundIdx = 0;
+      state.filter = 'all';
+      saveState();
+      const modal = document.getElementById('clearModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      renderAll();
+      showToast('已清空議事廳，準備開新局！');
+    });
+
+    function renderApiModal() {
+      document.getElementById('apiKeyInput').value = openRouterKey;
+      const list = document.getElementById('modelMappingList');
+      list.innerHTML = '';
+
+      state.delegates.forEach(d => {
+        const row = document.createElement('div');
+        row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-lg border border-slate-200 p-2 bg-white';
+        const optionsHtml = FREE_MODEL_PRESETS.map(m =>
+          `<option value="${m.id}" ${d.model === m.id ? 'selected' : ''}>${m.label}</option>`
+        ).join('');
+
+        row.innerHTML = `
+          <div class="flex items-center gap-2 w-28 shrink-0">
+            <span class="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:${d.color}">${d.short}</span>
+            <span class="text-xs font-bold text-slate-800 truncate">${d.name}</span>
+          </div>
+          <select class="model-preset-select flex-1 min-w-[160px] rounded-md border border-slate-200 px-2 py-1.5 text-xs text-slate-800 bg-slate-50 focus:outline-none">
+            ${optionsHtml}
+            <option value="__custom__" ${FREE_MODEL_PRESETS.some(m => m.id === d.model) ? '' : 'selected'}>自訂模型 ID...</option>
+          </select>
+          <input type="text" class="model-custom-input w-full sm:w-44 rounded-md border border-slate-200 px-2 py-1.5 text-xs font-mono text-slate-800 focus:border-[#14213D] focus:outline-none" value="${d.model || 'openrouter/free'}" placeholder="provider/model-id" />
+        `;
+
+        const sel = row.querySelector('.model-preset-select');
+        const inp = row.querySelector('.model-custom-input');
+        sel.addEventListener('change', () => {
+          if (sel.value !== '__custom__') {
+            inp.value = sel.value;
+          }
+        });
+        inp.addEventListener('input', () => {
+          const matched = FREE_MODEL_PRESETS.some(m => m.id === inp.value.trim());
+          sel.value = matched ? inp.value.trim() : '__custom__';
+        });
+        inp.dataset.delegateId = d.id;
+        list.appendChild(row);
+      });
+
+      const resBox = document.getElementById('apiTestResult');
+      resBox.classList.add('hidden');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function openApiModal() {
+      renderApiModal();
+      const modal = document.getElementById('apiModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeApiModal() {
+      const modal = document.getElementById('apiModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function callOpenRouter(modelId, promptText, images = []) {
+      const key = openRouterKey.trim();
+      if (!key) {
+        throw new Error('尚未設定 OpenRouter API Key');
+      }
+      let res;
+      try {
+        res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${key}`,
+            'Content-Type': 'application/json',
+            'X-Title': 'AI Debate Conference Room'
+          },
+          body: JSON.stringify({
+            model: modelId || 'openrouter/free',
+            messages: [{
+              role: 'user',
+              content: (images && images.length > 0)
+                ? [
+                    { type: 'text', text: promptText },
+                    ...images.map(url => ({ type: 'image_url', image_url: { url } }))
+                  ]
+                : promptText
+            }]
+          })
+        });
+      } catch (netErr) {
+        throw new Error('無法連線至 OpenRouter，請確認網路狀態或改用「複製發言指令」手動模式');
+      }
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (e) {
+        data = null;
+      }
+
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        if (res.status === 401) throw new Error('API Key 無效或已停用（401）');
+        if (res.status === 402) throw new Error('OpenRouter 帳戶餘額不足或為負數（402）');
+        if (res.status === 429) throw new Error('超過免費模型頻率或每日 50 次上限，請稍後再試（429）');
+        throw new Error(`OpenRouter 錯誤：${msg}`);
+      }
+
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (!content) {
+        throw new Error('模型回傳空白內容，請再試一次或更換模型 ID');
+      }
+      return {
+        text: content,
+        usedModel: data?.model || modelId
+      };
+    }
+
+    function setAutoRunningUI(running, statusText) {
+      isAutoRunning = running;
+      const banner = document.getElementById('autoRunBanner');
+      const statusEl = document.getElementById('autoRunStatusText');
+      if (running) {
+        banner.classList.remove('hidden');
+        statusEl.textContent = statusText || '正在呼叫 AI 發言...';
+      } else {
+        banner.classList.add('hidden');
+      }
+      renderPodium();
+    }
+
+    async function runSingleSpeakerAuto(speakerId) {
+      if (!openRouterKey.trim()) {
+        showToast('請先填入 OpenRouter API Key（免費帳號即可申請）');
+        openApiModal();
+        return false;
+      }
+      const speaker = getSpeakerInfo(speakerId);
+      if (speaker.id === 'moderator') {
+        showToast('請先切換至任一位 AI 席次');
+        return false;
+      }
+
+      state.activeSpeakerId = speaker.id;
+      renderDelegates();
+      setAutoRunningUI(true, `正在連線 OpenRouter，等待 ${speaker.name}（${speaker.model || 'openrouter/free'}）發言...`);
+
+      try {
+        const prompt = buildPromptForSpeaker(speaker);
+        const result = await callOpenRouter(speaker.model || 'openrouter/free', prompt, collectAllImagesForPrompt());
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+        state.speeches.push({
+          id: 'sp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          speakerId: speaker.id,
+          stance: speaker.stance,
+          round: ROUNDS[state.roundIdx],
+          text: result.text,
+          votes: 0,
+          flagged: false,
+          time: `${timeStr} · API`
+        });
+
+        state.activeSpeakerId = pickNextSpeaker(speaker.id, speaker.stance);
+        saveState();
+        renderAll();
+        showToast(`${speaker.name} 已自動完成發言！`);
+        return true;
+      } catch (err) {
+        showToast(err.message || '呼叫 OpenRouter 失敗');
+        return false;
+      } finally {
+        setAutoRunningUI(false, '');
+      }
+    }
+
+    async function runFullRoundAuto() {
+      if (!openRouterKey.trim()) {
+        showToast('請先填入 OpenRouter API Key（免費帳號即可申請）');
+        openApiModal();
+        return;
+      }
+      const seated = state.delegates.filter(d => d.stance !== 'off');
+      if (seated.length === 0) {
+        showToast('請至少讓一位 AI 席次處於非休會狀態');
+        return;
+      }
+
+      // Order: pro/con alternating, then creative/advisor, then judge at the end
+      const pros = seated.filter(d => d.stance === 'pro');
+      const cons = seated.filter(d => d.stance === 'con');
+      const others = seated.filter(d => d.stance !== 'pro' && d.stance !== 'con' && d.stance !== 'judge');
+      const judges = seated.filter(d => d.stance === 'judge');
+      const order = [];
+      const maxPair = Math.max(pros.length, cons.length);
+      for (let i = 0; i < maxPair; i++) {
+        if (pros[i]) order.push(pros[i]);
+        if (cons[i]) order.push(cons[i]);
+      }
+      others.forEach(o => order.push(o));
+      judges.forEach(j => order.push(j));
+
+      stopAutoRequested = false;
+      for (let i = 0; i < order.length; i++) {
+        if (stopAutoRequested) {
+          showToast('已停止自動輪流辯論');
+          break;
+        }
+        const sp = order[i];
+        state.activeSpeakerId = sp.id;
+        renderDelegates();
+        setAutoRunningUI(true, `自動第 ${i + 1}/${order.length} 棒：正在等 ${sp.name} 發言...`);
+
+        try {
+          const prompt = buildPromptForSpeaker(sp);
+          const result = await callOpenRouter(sp.model || 'openrouter/free', prompt, collectAllImagesForPrompt());
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          state.speeches.push({
+            id: 'sp-' + Date.now() + '-' + i,
+            speakerId: sp.id,
+            stance: sp.stance,
+            round: ROUNDS[state.roundIdx],
+            text: result.text,
+            votes: 0,
+            flagged: false,
+            time: `${timeStr} · API`
+          });
+          saveState();
+          renderAll();
+        } catch (err) {
+          showToast(`${sp.name} 發言失敗：${err.message}`);
+          break;
+        }
+      }
+
+      setAutoRunningUI(false, '');
+      if (!stopAutoRequested) {
+        showToast('本輪自動辯論已完成！你可以投票或切到下一輪繼續');
+      }
+    }
+
+    document.getElementById('openApiModalBtn').addEventListener('click', openApiModal);
+    document.getElementById('closeApiModalBtn').addEventListener('click', closeApiModal);
+
+    document.getElementById('toggleApiKeyVisBtn').addEventListener('click', () => {
+      const inp = document.getElementById('apiKeyInput');
+      const btn = document.getElementById('toggleApiKeyVisBtn');
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        btn.textContent = '隱藏';
+      } else {
+        inp.type = 'password';
+        btn.textContent = '顯示';
+      }
+    });
+
+    document.getElementById('resetModelsBtn').addEventListener('click', () => {
+      state.delegates.forEach(d => {
+        const def = INITIAL_DELEGATES.find(x => x.id === d.id);
+        d.model = def ? def.model : 'openrouter/free';
+      });
+      saveState();
+      renderApiModal();
+      showToast('已還原各席次的免費預設模型');
+    });
+
+    document.getElementById('saveApiBtn').addEventListener('click', () => {
+      openRouterKey = document.getElementById('apiKeyInput').value.trim();
+      try {
+        if (openRouterKey) {
+          localStorage.setItem(API_KEY_STORAGE, openRouterKey);
+        } else {
+          localStorage.removeItem(API_KEY_STORAGE);
+        }
+      } catch (e) {}
+
+      document.querySelectorAll('.model-custom-input').forEach(inp => {
+        const id = inp.dataset.delegateId;
+        const del = state.delegates.find(d => d.id === id);
+        if (del) {
+          del.model = inp.value.trim() || 'openrouter/free';
+        }
+      });
+
+      saveState();
+      closeApiModal();
+      renderAll();
+      showToast(openRouterKey ? 'OpenRouter 設定已儲存，現在可以一鍵自動對戰！' : '已儲存設定（目前為手動模式）');
+    });
+
+    document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+      openRouterKey = '';
+      document.getElementById('apiKeyInput').value = '';
+      try {
+        localStorage.removeItem(API_KEY_STORAGE);
+      } catch (e) {}
+      renderPodium();
+      showToast('已清除本機 API Key');
+    });
+
+    document.getElementById('testApiBtn').addEventListener('click', async () => {
+      const tempKey = document.getElementById('apiKeyInput').value.trim();
+      const box = document.getElementById('apiTestResult');
+      box.classList.remove('hidden');
+      if (!tempKey) {
+        box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200';
+        box.textContent = '請先貼上 OpenRouter API Key 再測試連線。';
+        return;
+      }
+      box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200';
+      box.textContent = '正在連線測試 OpenRouter（使用 openrouter/free）...';
+
+      const prevKey = openRouterKey;
+      openRouterKey = tempKey;
+      try {
+        const res = await callOpenRouter('openrouter/free', '請用繁體中文回覆「連線成功」四個字即可。');
+        box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
+        box.textContent = `連線成功！回應模型：${res.usedModel}（記得按右下角「儲存設定」）`;
+      } catch (err) {
+        openRouterKey = prevKey;
+        box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200';
+        box.textContent = err.message || '連線失敗，請檢查 API Key。';
+      }
+    });
+
+    document.getElementById('autoSingleBtn').addEventListener('click', () => {
+      if (!isAutoRunning) runSingleSpeakerAuto(state.activeSpeakerId);
+    });
+
+    document.getElementById('autoRoundBtn').addEventListener('click', () => {
+      if (!isAutoRunning) runFullRoundAuto();
+    });
+
+    document.getElementById('stopAutoBtn').addEventListener('click', () => {
+      stopAutoRequested = true;
+      document.getElementById('autoRunStatusText').textContent = '將在目前這位 AI 發言結束後停止...';
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.mode = btn.dataset.mode;
+        saveState();
+        renderAll();
+        showToast(`已切換為「${MODE_META[state.mode].name}」模式`);
+      });
+    });
+
+    document.getElementById('topicImageInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 4);
+      for (const f of files) {
+        try {
+          const dataUrl = await compressImageFile(f);
+          if (!Array.isArray(state.topicImages)) state.topicImages = [];
+          if (state.topicImages.length < 4) {
+            state.topicImages.push(dataUrl);
+          }
+        } catch (err) {
+          showToast('讀取圖片失敗，請換一張再試');
+        }
+      }
+      e.target.value = '';
+      saveState();
+      renderTopicImages();
+      renderPodium();
+      if (files.length > 0) showToast('圖片已放到會議白板，所有 AI 都能一起看！');
+    });
+
+    document.getElementById('speechImageInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      for (const f of files) {
+        try {
+          const dataUrl = await compressImageFile(f);
+          if (composerImages.length < 3) composerImages.push(dataUrl);
+        } catch (err) {
+          showToast('讀取圖片失敗');
+        }
+      }
+      e.target.value = '';
+      renderComposerImages();
+    });
+
+    document.getElementById('speechTextarea').addEventListener('paste', async (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItems = items.filter(it => it.type && it.type.startsWith('image/'));
+      if (imgItems.length === 0) return;
+      for (const it of imgItems) {
+        const file = it.getAsFile();
+        if (!file) continue;
+        try {
+          const dataUrl = await compressImageFile(file);
+          if (composerImages.length < 3) composerImages.push(dataUrl);
+        } catch (err) {}
+      }
+      renderComposerImages();
+      showToast('已貼上剪貼簿圖片！');
+    });
+
+    document.getElementById('closeLightboxBtn').addEventListener('click', () => {
+      const modal = document.getElementById('lightboxModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('lightboxModal').addEventListener('click', (e) => {
+      if (e.target.id === 'lightboxModal') {
+        e.currentTarget.classList.add('hidden');
+        e.currentTarget.classList.remove('flex');
+      }
+    });
+
+    function renderFinalAnswer() {
+      const card = document.getElementById('finalAnswerCard');
+      if (!state.finalAnswer || !state.finalAnswer.text) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      document.getElementById('finalAnswerMeta').textContent = state.finalAnswer.meta || '';
+      document.getElementById('finalAnswerBody').textContent = state.finalAnswer.text;
+    }
+
+    async function runFullConsensusPipeline() {
+      if (!openRouterKey.trim()) {
+        showToast('請先填入 OpenRouter API Key（免費帳號即可申請）');
+        openApiModal();
+        return;
+      }
+      const topicText = state.topic.trim();
+      const images = collectAllImagesForPrompt();
+      if (!topicText && images.length === 0) {
+        showToast('請先在左側輸入你的問題、貼上草稿或上傳圖片');
+        document.getElementById('topicInput').focus();
+        return;
+      }
+
+      const seated = state.delegates.filter(d => d.stance !== 'off');
+      const panelists = seated.filter(d => d.stance !== 'judge');
+      const synthesizer = seated.find(d => d.stance === 'judge') || seated[seated.length - 1];
+
+      if (panelists.length < 2) {
+        showToast('請至少保留 2 位非休會的 AI 席次來互相評析與改稿');
+        return;
+      }
+
+      const activePanelists = panelists.slice(0, 4);
+      stopAutoRequested = false;
+      const modeInfo = MODE_META[state.mode] || MODE_META.open;
+      const stage1Answers = [];
+
+      // Stage 1: Independent first-pass answers
+      for (let i = 0; i < activePanelists.length; i++) {
+        if (stopAutoRequested) break;
+        const sp = activePanelists[i];
+        state.activeSpeakerId = sp.id;
+        renderDelegates();
+        setAutoRunningUI(true, `【階段 1/3 各自作答】(${i + 1}/${activePanelists.length}) 等待 ${sp.name} 提出初版回答...`);
+
+        const p1 = `你正在參與一場「多 AI 集思廣益與互評會議室」，請全程使用繁體中文（台灣用語）。
+【會議模式】${modeInfo.name}
+【使用者問題／待改內容】${topicText || '（請直接針對附圖作答）'}
+【你的角色風格】${sp.name}（${sp.style}）
+請先獨立給出你認為最好的第一版回答或方案（約 ${state.wordLimit} 字以內），直接輸出內容，不要加寒暄開場白。`;
+
+        try {
+          const res = await callOpenRouter(sp.model || 'openrouter/free', p1, images);
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          stage1Answers.push({ name: sp.name, text: res.text });
+          state.speeches.push({
+            id: 'sp-s1-' + Date.now() + '-' + i,
+            speakerId: sp.id,
+            stance: sp.stance,
+            round: '階段 1：各自初答',
+            text: res.text,
+            votes: 0,
+            flagged: false,
+            time: `${timeStr} · API`
+          });
+          saveState();
+          renderAll();
+        } catch (err) {
+          showToast(`${sp.name} 初答失敗：${err.message}`);
+          setAutoRunningUI(false, '');
+          return;
+        }
+      }
+
+      if (stopAutoRequested) {
+        setAutoRunningUI(false, '');
+        showToast('已停止自動流程');
+        return;
+      }
+
+      // Stage 2: Cross-critique & debate
+      const stage1Summary = stage1Answers.map(a => `【${a.name} 的初版】\n${a.text}`).join('\n\n');
+      const stage2Critiques = [];
+
+      for (let i = 0; i < activePanelists.length; i++) {
+        if (stopAutoRequested) break;
+        const sp = activePanelists[i];
+        state.activeSpeakerId = sp.id;
+        renderDelegates();
+        setAutoRunningUI(true, `【階段 2/3 互評辯論】(${i + 1}/${activePanelists.length}) 等待 ${sp.name} 挑毛病與優化...`);
+
+        const p2 = `你正在參與「多 AI 集思廣益與互評會議室」的第二階段（互評辯論與改稿），請用繁體中文。
+【使用者原問題】${topicText || '（見附圖）'}
+【各家 AI 的第一版回答】
+${stage1Summary}
+
+現在輪到你（${sp.name}）檢視其他 AI 的回答：
+1. 直接指出別人哪裡有盲點、太籠統、錯誤或可以更好的地方；
+2. 吸收別人的優點，提出你修正後的關鍵補強建議（約 ${state.wordLimit} 字以內，直接講重點）。`;
+
+        try {
+          const res = await callOpenRouter(sp.model || 'openrouter/free', p2, images);
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          stage2Critiques.push({ name: sp.name, text: res.text });
+          state.speeches.push({
+            id: 'sp-s2-' + Date.now() + '-' + i,
+            speakerId: sp.id,
+            stance: sp.stance,
+            round: '階段 2：互評辯論',
+            text: res.text,
+            votes: 0,
+            flagged: false,
+            time: `${timeStr} · API`
+          });
+          saveState();
+          renderAll();
+        } catch (err) {
+          showToast(`${sp.name} 互評失敗：${err.message}`);
+          setAutoRunningUI(false, '');
+          return;
+        }
+      }
+
+      if (stopAutoRequested) {
+        setAutoRunningUI(false, '');
+        showToast('已停止自動流程');
+        return;
+      }
+
+      // Stage 3: Final Consensus Synthesis
+      state.activeSpeakerId = synthesizer.id;
+      renderDelegates();
+      setAutoRunningUI(true, `【階段 3/3 最終定稿】正在由 ${synthesizer.name} 整合各方精華產出最終答案...`);
+
+      const stage2Summary = stage2Critiques.map(c => `【${c.name} 的互評與修正】\n${c.text}`).join('\n\n');
+      const p3 = `你是這場多 AI 圓桌會議的「最終定稿統整者（${synthesizer.name}）」，請用繁體中文（台灣用語）輸出最終答案。
+【使用者原問題】${topicText || '（見附圖）'}
+
+【第一階段：各家初版回答】
+${stage1Summary}
+
+【第二階段：互評與辯論】
+${stage2Summary}
+
+請幫使用者省去自己拼湊的痛苦，直接產出：
+1. 「最終建議定稿」：融合所有 AI 最強的優點、避開大家指出的盲點，給出可直接使用的完整最終答案；
+2. 「關鍵分歧提醒」（2–3 句）：簡短說明剛剛大家辯論中唯一需要使用者自己拍板的取捨。`;
+
+      try {
+        const res = await callOpenRouter(synthesizer.model || 'openrouter/free', p3, images);
+        const now = new Date();
+        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        state.finalAnswer = {
+          text: res.text,
+          meta: `由 ${synthesizer.name} 整合 ${activePanelists.map(p => p.name).join('、')} 討論定稿 · ${timeStr}`
+        };
+        state.speeches.push({
+          id: 'sp-s3-' + Date.now(),
+          speakerId: synthesizer.id,
+          stance: 'judge',
+          round: '階段 3：最終定稿',
+          text: res.text,
+          votes: 0,
+          flagged: false,
+          time: `${timeStr} · 定稿`
+        });
+        saveState();
+        renderAll();
+        showToast('三階段討論完成！最終定稿已置頂顯示');
+      } catch (err) {
+        showToast(`最終定稿產出失敗：${err.message}`);
+      } finally {
+        setAutoRunningUI(false, '');
+      }
+    }
+
+    document.getElementById('autoConsensusBtn').addEventListener('click', () => {
+      if (!isAutoRunning) runFullConsensusPipeline();
+    });
+
+    document.getElementById('copyFinalAnswerBtn').addEventListener('click', () => {
+      if (state.finalAnswer?.text) {
+        copyText(state.finalAnswer.text, '已複製最終共識定稿！');
+      }
+    });
+
+    document.getElementById('dismissFinalAnswerBtn').addEventListener('click', () => {
+      state.finalAnswer = null;
+      saveState();
+      renderFinalAnswer();
+    });
+
+    // Init
+    loadState();
+    updateTimerUI();
+    renderAll();
+  </script>
+</body>
+</html>
