@@ -6,6 +6,7 @@
   <title>AI 圓桌會議室</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -152,16 +153,24 @@
         </div>
         <textarea id="topicInput" rows="2" class="w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#14213D] focus:outline-none px-3 py-2 text-sm font-medium text-slate-900 resize-none" placeholder="輸入任何想讓 AI 們一起討論、發想或評析的題目..."></textarea>
 
-        <!-- Shared Topic Reference Images -->
+        <!-- Shared Topic Reference Files (PPT / Docs / Images) -->
         <div class="space-y-2 pt-0.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-semibold text-slate-600">會議白板附圖（所有 AI 都看得到）</span>
-            <label for="topicImageInput" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
-              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-[#1D4ED8]"></i>
-              <span>上傳圖片</span>
-            </label>
-            <input id="topicImageInput" type="file" accept="image/*" multiple class="hidden" />
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-slate-600">會議白板附件（所有 AI 都看得到）</span>
+            <div class="flex items-center gap-1.5">
+              <label for="topicDocInput" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
+                <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-600"></i>
+                <span>上傳 PPT / 文件</span>
+              </label>
+              <input id="topicDocInput" type="file" accept=".pptx,.ppt,.txt,.md,.csv" class="hidden" />
+              <label for="topicImageInput" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-[#1D4ED8]"></i>
+                <span>上傳圖片</span>
+              </label>
+              <input id="topicImageInput" type="file" accept="image/*" multiple class="hidden" />
+            </div>
           </div>
+          <div id="topicDocPreview" class="space-y-1.5"></div>
           <div id="topicImagesPreview" class="flex flex-wrap gap-2"></div>
         </div>
 
@@ -474,7 +483,7 @@
         url: 'https://gemini.google.com/',
         style: '整合資訊快、善用結構化條列與實際案例',
         stance: 'pro',
-        model: 'google/gemma-4-31b-it:free'
+        model: 'openrouter/free'
       },
       {
         id: 'chatgpt',
@@ -596,6 +605,14 @@
         ]
       },
       {
+        id: 'ppt-review',
+        mode: 'critique',
+        title: '請逐頁檢視我上傳的簡報（PPT），指出邏輯漏洞、太冗長的文字與具體改寫建議。',
+        desc: '在左側點「上傳 PPT / 文件」載入 .pptx，各家 AI 就會自動讀取每頁內容並給修改建議。',
+        roundIdx: 0,
+        speeches: []
+      },
+      {
         id: 'photo-critique',
         mode: 'critique',
         title: '幫我看這張圖（設計稿／穿搭／照片）：哪裡好看、哪裡可以改得更好？',
@@ -635,6 +652,7 @@
       mode: 'debate',
       topic: PRESETS[0].title,
       topicImages: [],
+      topicDoc: null,
       roundIdx: 0,
       wordLimit: '200',
       delegates: JSON.parse(JSON.stringify(INITIAL_DELEGATES)),
@@ -740,6 +758,74 @@
       return state.delegates.find(d => d.id === id) || state.delegates[0];
     }
 
+    function getTopicDocPromptBlock() {
+      if (!state.topicDoc || !state.topicDoc.content) return '';
+      const maxLen = 12000;
+      const body = state.topicDoc.content.length > maxLen
+        ? state.topicDoc.content.slice(0, maxLen) + '\n...(內容過長已截斷後半段)'
+        : state.topicDoc.content;
+      return `\n【會議白板附件：${state.topicDoc.name}（${state.topicDoc.meta || ''}）】\n${body}\n`;
+    }
+
+    async function parsePptxFile(file) {
+      if (!window.JSZip) {
+        throw new Error('PPT 解析元件尚未載入完成，請稍候再試');
+      }
+      const arrayBuffer = await file.arrayBuffer();
+      const zip = await window.JSZip.loadAsync(arrayBuffer);
+
+      const slideFiles = Object.keys(zip.files)
+        .filter(name => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+        .sort((a, b) => {
+          const na = parseInt(a.match(/slide(\d+)\.xml/i)[1], 10);
+          const nb = parseInt(b.match(/slide(\d+)\.xml/i)[1], 10);
+          return na - nb;
+        });
+
+      if (slideFiles.length === 0) {
+        throw new Error('找不到投影片內容，請確認這是一份正常的 .pptx 簡報檔');
+      }
+
+      const parser = new DOMParser();
+      const slidesOut = [];
+
+      for (let i = 0; i < slideFiles.length; i++) {
+        const xmlStr = await zip.files[slideFiles[i]].async('string');
+        const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+        const paragraphs = Array.from(xmlDoc.getElementsByTagName('a:p'));
+        const lines = [];
+        paragraphs.forEach(p => {
+          const texts = Array.from(p.getElementsByTagName('a:t')).map(t => t.textContent || '');
+          const line = texts.join('').trim();
+          if (line) lines.push(line);
+        });
+
+        // Also check speaker notes if present
+        const slideNum = slideFiles[i].match(/slide(\d+)\.xml/i)[1];
+        const notePath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
+        let noteText = '';
+        if (zip.files[notePath]) {
+          const noteXml = await zip.files[notePath].async('string');
+          const noteDoc = parser.parseFromString(noteXml, 'application/xml');
+          const noteLines = Array.from(noteDoc.getElementsByTagName('a:p'))
+            .map(p => Array.from(p.getElementsByTagName('a:t')).map(t => t.textContent || '').join('').trim())
+            .filter(Boolean);
+          if (noteLines.length > 0) {
+            noteText = '\n[講者備忘錄] ' + noteLines.join(' ');
+          }
+        }
+
+        const slideBody = lines.length > 0 ? lines.join('\n') : '（此頁無純文字，可能為純圖片或圖表）';
+        slidesOut.push(`--- 第 ${i + 1} 頁 ---\n${slideBody}${noteText}`);
+      }
+
+      return {
+        name: file.name,
+        meta: `共 ${slideFiles.length} 頁投影片`,
+        content: slidesOut.join('\n\n')
+      };
+    }
+
     function collectAllImagesForPrompt() {
       const imgs = [...(state.topicImages || [])];
       const recent = state.speeches.slice(-6);
@@ -806,10 +892,11 @@
         ? `\n【附圖說明】會議室目前附有 ${allImages.length} 張圖片，請務必仔細觀察圖片細節並融入你的回應中。`
         : '';
 
+      const docBlock = getTopicDocPromptBlock();
       return `你現在正在參加一場「多 AI 圓桌會議室」，請全程使用繁體中文（台灣用語）作答。
 
 【會議模式】${modeInfo.name}（${modeInfo.instruction}）
-【討論議題】${topicText}
+【討論議題】${topicText}${docBlock}
 【目前階段】${roundText}
 【你的身分】${speaker.name}（${stanceLabel}）
 【任務規則】${roleInstruction}${imageHint}${focusLine}
@@ -1138,6 +1225,50 @@ ${historyBlock}
       });
     }
 
+    function renderTopicDoc() {
+      const wrap = document.getElementById('topicDocPreview');
+      wrap.innerHTML = '';
+      if (!state.topicDoc) return;
+
+      const card = document.createElement('div');
+      card.className = 'rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 space-y-2';
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="file-text" class="w-4 h-4 text-amber-700 shrink-0"></i>
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate"></div>
+              <div class="text-[11px] text-amber-800"></div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" class="toggle-doc-btn px-2 py-0.5 rounded bg-white border border-amber-200 text-[11px] font-medium text-amber-900 hover:bg-amber-100">預覽</button>
+            <button type="button" class="remove-doc-btn p-1 rounded text-slate-500 hover:text-rose-700 hover:bg-rose-50" aria-label="移除附件">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+        <pre class="doc-content-pre hidden text-[11px] leading-relaxed text-slate-700 bg-white border border-amber-200/80 rounded p-2 max-h-40 overflow-y-auto whitespace-pre-wrap font-sans chamber-scroll"></pre>
+      `;
+      card.querySelector('.font-bold').textContent = state.topicDoc.name;
+      card.querySelector('.text-amber-800').textContent = state.topicDoc.meta || '已載入文件';
+      const pre = card.querySelector('.doc-content-pre');
+      pre.textContent = state.topicDoc.content;
+
+      card.querySelector('.toggle-doc-btn').addEventListener('click', (e) => {
+        const hidden = pre.classList.toggle('hidden');
+        e.target.textContent = hidden ? '預覽' : '收合';
+      });
+      card.querySelector('.remove-doc-btn').addEventListener('click', () => {
+        state.topicDoc = null;
+        saveState();
+        renderTopicDoc();
+        renderPodium();
+      });
+
+      wrap.appendChild(card);
+    }
+
     function renderTopicImages() {
       const wrap = document.getElementById('topicImagesPreview');
       wrap.innerHTML = '';
@@ -1227,6 +1358,7 @@ ${historyBlock}
       document.getElementById('roundBadge').textContent = ROUNDS[state.roundIdx];
       document.getElementById('wordLimitSelect').value = state.wordLimit;
       renderModes();
+      renderTopicDoc();
       renderTopicImages();
       renderComposerImages();
       renderDelegates();
@@ -1540,11 +1672,16 @@ ${historyBlock}
       modal.classList.remove('flex');
     }
 
-    async function callOpenRouter(modelId, promptText, images = []) {
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    async function callOpenRouter(modelId, promptText, images = [], allowFallback = true) {
       const key = openRouterKey.trim();
       if (!key) {
         throw new Error('尚未設定 OpenRouter API Key');
       }
+      const targetModel = modelId || 'openrouter/free';
       let res;
       try {
         res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -1555,7 +1692,7 @@ ${historyBlock}
             'X-Title': 'AI Debate Conference Room'
           },
           body: JSON.stringify({
-            model: modelId || 'openrouter/free',
+            model: targetModel,
             messages: [{
               role: 'user',
               content: (images && images.length > 0)
@@ -1579,10 +1716,21 @@ ${historyBlock}
       }
 
       if (!res.ok) {
+        // Automatic fallback to openrouter/free if a specific free model is rate-limited or temporarily unavailable
+        if (allowFallback && (res.status === 429 || res.status === 502 || res.status === 503)) {
+          if (targetModel !== 'openrouter/free') {
+            showToast(`${targetModel} 目前尖峰壅塞，自動改用 openrouter/free 重試...`);
+            await sleep(1200);
+            return callOpenRouter('openrouter/free', promptText, images, false);
+          } else {
+            await sleep(2200);
+            return callOpenRouter('openrouter/free', promptText, images, false);
+          }
+        }
         const msg = data?.error?.message || `HTTP ${res.status}`;
         if (res.status === 401) throw new Error('API Key 無效或已停用（401）');
         if (res.status === 402) throw new Error('OpenRouter 帳戶餘額不足或為負數（402）');
-        if (res.status === 429) throw new Error('超過免費模型頻率或每日 50 次上限，請稍後再試（429）');
+        if (res.status === 429) throw new Error('免費模型尖峰壅塞或達每日上限，請等 10 秒後再試（429）');
         throw new Error(`OpenRouter 錯誤：${msg}`);
       }
 
@@ -1592,7 +1740,7 @@ ${historyBlock}
       }
       return {
         text: content,
-        usedModel: data?.model || modelId
+        usedModel: data?.model || targetModel
       };
     }
 
@@ -1909,8 +2057,9 @@ ${historyBlock}
       }
       const topicText = state.topic.trim();
       const images = collectAllImagesForPrompt();
-      if (!topicText && images.length === 0) {
-        showToast('請先在左側輸入你的問題、貼上草稿或上傳圖片');
+      const docBlock = getTopicDocPromptBlock();
+      if (!topicText && images.length === 0 && !docBlock) {
+        showToast('請先在左側輸入你的問題、上傳 PPT/文件或圖片');
         document.getElementById('topicInput').focus();
         return;
       }
@@ -1939,7 +2088,7 @@ ${historyBlock}
 
         const p1 = `你正在參與一場「多 AI 集思廣益與互評會議室」，請全程使用繁體中文（台灣用語）。
 【會議模式】${modeInfo.name}
-【使用者問題／待改內容】${topicText || '（請直接針對附圖作答）'}
+【使用者問題／待改內容】${topicText || '（請直接針對附件與附圖給予具體建議）'}${docBlock}
 【你的角色風格】${sp.name}（${sp.style}）
 請先獨立給出你認為最好的第一版回答或方案（約 ${state.wordLimit} 字以內），直接輸出內容，不要加寒暄開場白。`;
 
@@ -1960,6 +2109,7 @@ ${historyBlock}
           });
           saveState();
           renderAll();
+          await sleep(1000);
         } catch (err) {
           showToast(`${sp.name} 初答失敗：${err.message}`);
           setAutoRunningUI(false, '');
@@ -1985,7 +2135,7 @@ ${historyBlock}
         setAutoRunningUI(true, `【階段 2/3 互評辯論】(${i + 1}/${activePanelists.length}) 等待 ${sp.name} 挑毛病與優化...`);
 
         const p2 = `你正在參與「多 AI 集思廣益與互評會議室」的第二階段（互評辯論與改稿），請用繁體中文。
-【使用者原問題】${topicText || '（見附圖）'}
+【使用者原問題】${topicText || '（見附件與附圖）'}${docBlock}
 【各家 AI 的第一版回答】
 ${stage1Summary}
 
@@ -2010,6 +2160,7 @@ ${stage1Summary}
           });
           saveState();
           renderAll();
+          await sleep(1000);
         } catch (err) {
           showToast(`${sp.name} 互評失敗：${err.message}`);
           setAutoRunningUI(false, '');
@@ -2030,7 +2181,7 @@ ${stage1Summary}
 
       const stage2Summary = stage2Critiques.map(c => `【${c.name} 的互評與修正】\n${c.text}`).join('\n\n');
       const p3 = `你是這場多 AI 圓桌會議的「最終定稿統整者（${synthesizer.name}）」，請用繁體中文（台灣用語）輸出最終答案。
-【使用者原問題】${topicText || '（見附圖）'}
+【使用者原問題】${topicText || '（見附件與附圖）'}${docBlock}
 
 【第一階段：各家初版回答】
 ${stage1Summary}
@@ -2084,6 +2235,42 @@ ${stage2Summary}
       state.finalAnswer = null;
       saveState();
       renderFinalAnswer();
+    });
+
+    document.getElementById('topicDocInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.ppt')) {
+        showToast('舊版 .ppt 格式無法在瀏覽器解析，請先在 PowerPoint 另存為 .pptx 再上傳！');
+        return;
+      }
+
+      try {
+        if (lower.endsWith('.pptx')) {
+          showToast('正在解析簡報每頁文字...');
+          state.topicDoc = await parsePptxFile(file);
+          if (!state.topic.trim() || state.topic === PRESETS[0].title) {
+            state.mode = 'critique';
+            state.topic = `請逐頁檢視我上傳的簡報《${file.name}》，指出邏輯漏洞、太冗長的文字，並給出具體的修改建議與改寫示範。`;
+          }
+          showToast(`已成功讀取 ${state.topicDoc.meta}！現在可以讓所有 AI 一起評析了`);
+        } else {
+          const text = await file.text();
+          state.topicDoc = {
+            name: file.name,
+            meta: `純文字檔 · 約 ${text.length} 字`,
+            content: text
+          };
+          showToast(`已載入文件《${file.name}》！`);
+        }
+        saveState();
+        renderAll();
+      } catch (err) {
+        showToast(err.message || '讀取檔案失敗，請確認檔案格式');
+      }
     });
 
     // Init
