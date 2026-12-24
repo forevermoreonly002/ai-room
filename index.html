@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI 交叉驗證會議室</title>
+  <title>AI 交叉驗證對話</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -11,303 +11,225 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --navy: #14213D;
-      --navy-soft: #1E3158;
-      --paper: #F6F7F9;
-      --surface: #FFFFFF;
-      --ink: #111827;
-      --border: #E2E6EE;
-    }
-
     * { box-sizing: border-box; }
 
     body {
       font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: var(--paper);
-      color: var(--ink);
+      background-color: #FFFFFF;
+      color: #1F1F1F;
       margin: 0;
       -webkit-font-smoothing: antialiased;
     }
 
-    .chamber-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
-    .chamber-scroll::-webkit-scrollbar-track { background: transparent; }
-    .chamber-scroll::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    .chat-scroll::-webkit-scrollbar { width: 6px; }
+    .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+    .chat-scroll::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 999px; }
 
-    .toast-enter {
-      animation: toastSlide 220ms cubic-bezier(0.16, 1, 0.3, 1);
+    .md-prose p { margin: 0 0 0.75rem 0; line-height: 1.75; }
+    .md-prose p:last-child { margin-bottom: 0; }
+    .md-prose ul, .md-prose ol { margin: 0.4rem 0 0.85rem 1.35rem; padding: 0; }
+    .md-prose ul { list-style-type: disc; }
+    .md-prose ol { list-style-type: decimal; }
+    .md-prose li { margin-bottom: 0.35rem; line-height: 1.7; }
+    .md-prose h3, .md-prose h4 { font-weight: 700; margin: 1rem 0 0.45rem 0; color: #111827; }
+    .md-prose h3 { font-size: 1rem; }
+    .md-prose h4 { font-size: 0.9375rem; }
+    .md-prose a { color: #1A73E8; text-decoration: underline; }
+    .md-prose code { background: #F1F3F4; padding: 0.1rem 0.35rem; border-radius: 0.3rem; font-size: 0.85em; }
+    .md-prose strong { font-weight: 700; color: #111827; }
+
+    .composer-shell {
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.08), 0 0 0 1px #E2E8F0;
+      transition: box-shadow 150ms ease;
     }
-    @keyframes toastSlide {
-      from { opacity: 0; transform: translateY(10px); }
+    .composer-shell:focus-within {
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.11), 0 0 0 1.5px #94A3B8;
+    }
+
+    .toast-enter { animation: toastUp 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes toastUp {
+      from { opacity: 0; transform: translateY(8px); }
       to { opacity: 1; transform: translateY(0); }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-  <!-- Top Header -->
-  <header class="bg-[#14213D] text-white border-b border-slate-800 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-300"></i>
-        </div>
-        <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">AI 交叉驗證會議室</h1>
-          <p class="text-xs text-slate-300 truncate">丟進問題、PPT 或圖片，讓多組 AI 各自作答、互相提問查核，只留驗證後的最終答案</p>
-        </div>
+<body class="h-screen flex flex-col overflow-hidden bg-white">
+  <!-- Minimal Top Bar -->
+  <header class="h-14 shrink-0 border-b border-slate-100 bg-white/95 backdrop-blur px-4 sm:px-6 flex items-center justify-between">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-full bg-blue-50 text-[#1A73E8] flex items-center justify-center">
+        <i data-lucide="sparkles" class="w-4 h-4"></i>
       </div>
+      <span class="text-base font-semibold tracking-tight text-slate-900">AI 交叉驗證對話</span>
+      <span id="apiStatusPill" class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+        <span id="apiStatusDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+        <span id="apiStatusLabel">未設定 Key</span>
+      </span>
+    </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs text-slate-200">
-          <i data-lucide="gauge" class="w-3.5 h-3.5 text-amber-300"></i>
-          <span>今日已用 <strong id="quotaCountText" class="text-white tabular-nums">0</strong>/50 次</span>
-        </div>
-
-        <button id="openApiModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition">
-          <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span>API 設定</span>
-        </button>
-
-        <button id="openPresetModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium transition">
-          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
-          <span>範例</span>
-        </button>
-
-        <button id="exportBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>匯出紀錄</span>
-        </button>
-      </div>
+    <div class="flex items-center gap-1.5">
+      <button id="newChatBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+        <i data-lucide="square-pen" class="w-3.5 h-3.5"></i>
+        <span>新對話</span>
+      </button>
+      <button id="openSettingsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+        <i data-lucide="settings" class="w-3.5 h-3.5"></i>
+        <span>設定</span>
+      </button>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-    <!-- Left Rail: Question, Files & Simple AI Roster -->
-    <aside class="lg:col-span-4 space-y-4">
-      <!-- Question & Attachments Card -->
-      <section class="bg-white rounded-xl border border-[#E2E6EE] p-4 space-y-3">
-        <div class="flex items-center justify-between gap-2">
-          <label for="topicInput" class="text-sm font-bold text-slate-900">你想問或想改什麼？</label>
-          <button id="clearFloorBtn" type="button" class="text-xs text-rose-700 hover:text-rose-900 font-medium px-2 py-1 rounded hover:bg-rose-50 transition">清空重來</button>
-        </div>
-
-        <textarea id="topicInput" rows="4" class="w-full rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#14213D] focus:outline-none px-3 py-2.5 text-sm leading-relaxed text-slate-900 resize-y" placeholder="輸入任何問題、貼上文案草稿，或直接 Ctrl+V 貼上截圖..."></textarea>
-
-        <!-- File & Image Attachments -->
+  <!-- Main Scrollable Chat Stream -->
+  <main id="chatScrollArea" class="flex-1 overflow-y-auto chat-scroll">
+    <div class="max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-10">
+      <!-- Empty Welcome State -->
+      <div id="welcomeState" class="py-10 sm:py-16 space-y-6">
         <div class="space-y-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <label for="topicDocInput" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
-              <i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-600"></i>
-              <span>上傳 PPT / 文件</span>
-            </label>
-            <input id="topicDocInput" type="file" accept=".pptx,.ppt,.txt,.md,.csv" class="hidden" />
-
-            <label for="topicImageInput" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer transition">
-              <i data-lucide="image-plus" class="w-3.5 h-3.5 text-[#1D4ED8]"></i>
-              <span>上傳圖片</span>
-            </label>
-            <input id="topicImageInput" type="file" accept="image/*" multiple class="hidden" />
-          </div>
-
-          <div id="topicDocPreview" class="space-y-1.5"></div>
-          <div id="topicImagesPreview" class="flex flex-wrap gap-2"></div>
+          <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900">今天想讓 AI 們一起幫你驗證什麼？</h1>
+          <p class="text-sm text-slate-500">問一次就好——多組 AI 會同步作答、互相查核漏洞，直接給你一份驗證後的最終答案。</p>
         </div>
 
-        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
-          <label for="wordLimitSelect">每次發言篇幅</label>
-          <select id="wordLimitSelect" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:border-[#14213D]">
-            <option value="150">精簡（約 150 字）</option>
-            <option value="250" selected>標準（約 250 字）</option>
-            <option value="450">詳細（約 450 字）</option>
-          </select>
-        </div>
-      </section>
-
-      <!-- Simplified AI Roster (No Pro/Con!) -->
-      <section class="bg-white rounded-xl border border-[#E2E6EE] p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-slate-900">參與討論的 AI</h2>
-          <span id="estimatedCallsBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">預計 4 次請求</span>
-        </div>
-        <p class="text-xs text-slate-500">不用設定正反方！只要決定誰「參與討論」、誰「總結驗證」即可。</p>
-        <div id="delegateList" class="space-y-2"></div>
-      </section>
-    </aside>
-
-    <!-- Right Stage: Action Bar, Verified Final Answer, & Live Discussion -->
-    <section class="lg:col-span-8 flex flex-col gap-4 min-w-0">
-      <!-- Streamlined Launch Control Bar -->
-      <div class="bg-white rounded-xl border border-[#E2E6EE] p-4 sm:p-5 space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="space-y-1">
-            <h2 class="text-sm font-bold text-slate-900">自動交叉驗證流程</h2>
-            <p class="text-xs text-slate-500">各家先獨立找答案 → 互相提出質疑與抓漏洞 → 只輸出驗證後的最終答案</p>
-          </div>
-
-          <!-- Quota-Saving vs Full Depth Toggle -->
-          <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs">
-            <button id="modeEcoBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold transition">省額度模式（推薦）</button>
-            <button id="modeDeepBtn" type="button" class="px-2.5 py-1 rounded-md font-semibold transition">深度互問模式</button>
-          </div>
-        </div>
-
-        <div id="autoRunBanner" class="hidden rounded-lg bg-sky-50 border border-sky-200 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs text-sky-900">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full bg-sky-600 animate-pulse shrink-0"></span>
-            <span id="autoRunStatusText" class="font-medium truncate">正在執行中...</span>
-          </div>
-          <button id="stopAutoBtn" type="button" class="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-700 text-white font-semibold shrink-0 transition">停止</button>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2.5">
-          <button id="runVerifyBtn" type="button" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#14213D] hover:bg-[#1E3158] text-white text-sm font-bold transition shadow-sm">
-            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-300"></i>
-            <span>開始：各自作答 → 互問驗證 → 最終答案</span>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button type="button" data-starter="請逐頁檢視我上傳的 PPT 簡報，找出邏輯不清或太冗長的地方，互相驗證後給我最直接的修改定稿。" class="starter-btn text-left p-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition space-y-1.5">
+            <i data-lucide="file-text" class="w-4 h-4 text-amber-600"></i>
+            <div class="text-xs font-semibold text-slate-900">改 PPT 簡報</div>
+            <div class="text-[11px] text-slate-500 leading-relaxed">點左下角 ＋ 上傳 .pptx，逐頁抓毛病並改寫</div>
           </button>
 
-          <button id="toggleManualToolsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
-            <i data-lucide="message-square-plus" class="w-3.5 h-3.5"></i>
-            <span>手動插話／複製指令</span>
+          <button type="button" data-starter="幫我看這張圖哪裡有問題、怎麼改最有感？請互相挑剔彼此的建議再給我最終版。" class="starter-btn text-left p-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition space-y-1.5">
+            <i data-lucide="image" class="w-4 h-4 text-blue-600"></i>
+            <div class="text-xs font-semibold text-slate-900">看圖給建議</div>
+            <div class="text-[11px] text-slate-500 leading-relaxed">直接 Ctrl+V 貼上截圖或上傳圖片一起評析</div>
           </button>
-        </div>
 
-        <!-- Collapsible Manual Interjection / Fallback Copy Panel -->
-        <div id="manualToolsPanel" class="hidden pt-3 border-t border-slate-100 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 text-xs">
-              <label for="manualSpeakerSelect" class="font-semibold text-slate-700">以誰的身分發言：</label>
-              <select id="manualSpeakerSelect" class="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-800"></select>
-            </div>
-            <button id="copyManualPromptBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>複製完整脈絡指令（額度用完時可手動貼去官網）</span>
-            </button>
-          </div>
-          <div class="flex gap-2">
-            <textarea id="manualSpeechInput" rows="2" class="flex-1 rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-[#14213D] focus:outline-none" placeholder="輸入你的追問插話，或貼上其他 AI 官網的回覆..."></textarea>
-            <button id="postManualBtn" type="button" class="px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-blue-700 text-white text-xs font-semibold shrink-0 self-end transition">送出</button>
-          </div>
+          <button type="button" data-starter="幫我查一下桃園內壢現在評價最高的晚餐推薦 5 家，並確認類型與特色。" data-web="true" class="starter-btn text-left p-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition space-y-1.5">
+            <i data-lucide="globe" class="w-4 h-4 text-emerald-600"></i>
+            <div class="text-xs font-semibold text-slate-900">即時聯網查資料</div>
+            <div class="text-[11px] text-slate-500 leading-relaxed">開啟聯網搜尋查最新餐廳、新聞或價格</div>
+          </button>
         </div>
       </div>
 
-      <!-- Verified Final Answer Card (Pinned on Top) -->
-      <div id="finalAnswerCard" class="hidden rounded-xl border-2 border-emerald-700 bg-emerald-50/40 p-4 sm:p-5 space-y-3 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex items-center gap-2 flex-wrap">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-700 text-white text-xs font-bold">
-              <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-              <span>驗證後最終答案</span>
-            </span>
-            <span id="finalAnswerMeta" class="text-xs text-emerald-900 font-medium"></span>
-          </div>
-          <button id="copyFinalAnswerBtn" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition">
-            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-            <span>複製最終答案</span>
-          </button>
-        </div>
-        <div id="finalAnswerBody" class="text-sm leading-7 text-slate-900 whitespace-pre-wrap bg-white rounded-lg border border-emerald-200 p-4"></div>
-      </div>
-
-      <!-- Live Discussion Transcript -->
-      <div class="bg-white rounded-xl border border-[#E2E6EE] p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <div class="flex items-center gap-2">
-            <h2 class="text-sm font-bold text-slate-900">AI 討論與互相提問紀錄</h2>
-            <span id="speechCountBadge" class="text-xs text-slate-500">0 則</span>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-1.5 text-xs">
-            <button id="toggleSortBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
-              <i data-lucide="arrow-up-down" class="w-3 h-3"></i>
-              <span id="sortBtnLabel">最新在上</span>
-            </button>
-            <button type="button" data-stage="all" class="stage-filter-btn px-2.5 py-1 rounded-md font-medium bg-[#14213D] text-white">全部</button>
-            <button type="button" data-stage="answer" class="stage-filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">各自回答</button>
-            <button type="button" data-stage="question" class="stage-filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">互問驗證</button>
-            <button type="button" data-stage="final" class="stage-filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">最終定稿</button>
-          </div>
-        </div>
-
-        <div id="transcriptList" class="space-y-3.5"></div>
-      </div>
-    </section>
+      <!-- Messages List -->
+      <div id="messagesList" class="space-y-6"></div>
+    </div>
   </main>
 
-  <!-- OpenRouter API Settings Modal -->
-  <div id="apiModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-xl w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto chamber-scroll">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">OpenRouter API 設定</h3>
-          <p class="text-xs text-slate-500 mt-0.5">預設全用 openrouter/free 自動避開塞車，省額度模式每場只花 4 次請求</p>
-        </div>
-        <button id="closeApiModalBtn" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="關閉">
-          <i data-lucide="x" class="w-5 h-5"></i>
+  <!-- Floating Bottom Pill Composer (Gemini-style) -->
+  <footer class="shrink-0 bg-gradient-to-t from-white via-white to-white/80 px-4 sm:px-6 pt-2 pb-4">
+    <div class="max-w-3xl mx-auto relative">
+      <!-- Pop-up "+" Tools Menu -->
+      <div id="plusMenu" class="hidden absolute bottom-full left-0 mb-2.5 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40">
+        <label for="fileDocInput" class="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer transition">
+          <i data-lucide="paperclip" class="w-4 h-4 text-slate-500"></i>
+          <span>上傳 PPT / 文件</span>
+        </label>
+        <input id="fileDocInput" type="file" accept=".pptx,.ppt,.txt,.md,.csv" class="hidden" />
+
+        <label for="fileImageInput" class="flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer transition">
+          <i data-lucide="image" class="w-4 h-4 text-slate-500"></i>
+          <span>上傳圖片</span>
+        </label>
+        <input id="fileImageInput" type="file" accept="image/*" multiple class="hidden" />
+
+        <div class="my-1 border-t border-slate-100"></div>
+
+        <button id="menuWebToggleBtn" type="button" class="w-full flex items-center justify-between px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="globe" class="w-4 h-4 text-slate-500"></i>
+            <span>即時聯網搜尋</span>
+          </span>
+          <span id="menuWebStateTag" class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">關</span>
+        </button>
+
+        <button id="menuExportBtn" type="button" class="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 transition">
+          <i data-lucide="download" class="w-4 h-4 text-slate-500"></i>
+          <span>匯出對話紀錄 (.md)</span>
         </button>
       </div>
 
-      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
-        <div class="flex items-center justify-between gap-2">
-          <label for="apiKeyInput" class="text-xs font-semibold text-slate-800">OpenRouter API Key</label>
-          <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-[#1D4ED8] hover:underline inline-flex items-center gap-1">
-            <span>前往 OpenRouter 拿免費 Key</span>
-            <i data-lucide="external-link" class="w-3 h-3"></i>
-          </a>
+      <!-- Composer Pill -->
+      <div class="composer-shell bg-white rounded-3xl px-4 pt-3 pb-2.5 space-y-2">
+        <!-- Pending Attachments Strip -->
+        <div id="pendingAttachments" class="hidden flex-wrap items-center gap-2 pb-1"></div>
+
+        <!-- Textarea -->
+        <textarea id="chatInput" rows="1" class="w-full bg-transparent text-[15px] leading-6 text-slate-900 placeholder:text-slate-400 focus:outline-none resize-none max-h-40 overflow-y-auto chat-scroll" placeholder="問任何問題、貼上要改的內容，或直接 Ctrl+V 貼圖..."></textarea>
+
+        <!-- Bottom Action Row inside Pill -->
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <div class="flex items-center gap-1.5">
+            <button id="plusMenuBtn" type="button" class="w-9 h-9 rounded-full hover:bg-slate-100 text-slate-600 flex items-center justify-center transition" title="上傳檔案與工具" aria-label="上傳檔案與工具">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+
+            <button id="webSearchChip" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition border border-slate-200 text-slate-600 hover:bg-slate-50">
+              <i data-lucide="globe" class="w-3.5 h-3.5"></i>
+              <span>聯網</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Lineup Selector (like Gemini's model picker) -->
+            <select id="lineupSelect" class="rounded-full bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer transition" aria-label="選擇 AI 陣容">
+              <option value="fast_council">⚡ 最新極速（3 AI 驗證）</option>
+              <option value="flagship_council">🏆 最新旗艦（3 AI 驗證）</option>
+              <option value="single_fast">🚀 單一主力秒回</option>
+              <option value="free_council">🆓 免費 3 AI 驗證</option>
+            </select>
+
+            <!-- Send / Stop Button -->
+            <button id="sendBtn" type="button" class="w-9 h-9 rounded-full bg-[#1A73E8] hover:bg-blue-700 text-white flex items-center justify-center transition shrink-0" title="送出" aria-label="送出">
+              <i id="sendBtnIcon" data-lucide="arrow-up" class="w-4 h-4"></i>
+            </button>
+          </div>
         </div>
-        <div class="flex items-center gap-2">
-          <input id="apiKeyInput" type="password" autocomplete="off" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#14213D] focus:outline-none" placeholder="sk-or-v1-..." />
-          <button id="toggleApiKeyVisBtn" type="button" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">顯示</button>
-        </div>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
-          免費帳號每日上限為 50 次請求（不綁卡不會扣款）。建議使用「省額度模式」，一天可跑約 12 場完整交叉驗證；若要無限順跑，在 OpenRouter 儲值過一次 $10 即可把免費模型上限提升至每日 1,000 次。
-        </p>
+      </div>
+
+      <p class="text-[11px] text-center text-slate-400 mt-2">AI 交叉驗證結果僅供參考；使用最新主力模型與即時聯網需於 OpenRouter 儲值小額點數（按量計費）。</p>
+    </div>
+  </footer>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/40 p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-5 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">API 與陣容設定</h3>
+        <button id="closeSettingsBtn" type="button" class="p-1 rounded-full hover:bg-slate-100 text-slate-500" aria-label="關閉">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
       </div>
 
       <div class="space-y-2">
         <div class="flex items-center justify-between">
-          <h4 class="text-xs font-bold text-slate-800">各席次模型（建議維持 openrouter/free 最不易塞車）</h4>
-          <button id="resetModelsBtn" type="button" class="text-xs font-medium text-slate-600 hover:text-slate-900 underline">全部設為自動免費</button>
+          <label for="apiKeyInput" class="text-xs font-semibold text-slate-700">OpenRouter API Key</label>
+          <a href="https://openrouter.ai/keys" target="_blank" rel="noopener noreferrer" class="text-xs text-[#1A73E8] hover:underline">前往管理 Key</a>
         </div>
-        <div id="modelMappingList" class="space-y-2"></div>
+        <div class="flex gap-2">
+          <input id="apiKeyInput" type="password" autocomplete="off" class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#1A73E8] focus:outline-none" placeholder="sk-or-v1-..." />
+          <button id="toggleKeyVisBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">顯示</button>
+        </div>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          Key 僅儲存在你的瀏覽器本機。免費帳號可用「🆓 免費 3 AI 驗證」；儲值小額 Credits（如 $5）即可極速使用 Gemini 4、GPT-6、Claude Sonnet 5.6、Grok 4.7 與即時聯網搜尋。
+        </p>
       </div>
 
-      <div id="apiTestResult" class="hidden rounded-lg px-3 py-2 text-xs font-medium"></div>
+      <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-600 space-y-1">
+        <div class="font-semibold text-slate-800">各陣容使用的最新模型：</div>
+        <div>• <strong>最新極速</strong>：Gemini 3.7 Flash ＋ GPT-6 Luna ＋ DeepSeek V4.1 Flash → Claude Sonnet 5.6 查核定稿</div>
+        <div>• <strong>最新旗艦</strong>：Gemini 4 Neon ＋ GPT-6.1 Terra ＋ Grok 4.7 → Claude Sonnet 5.6 查核定稿</div>
+        <div>• <strong>單一主力</strong>：直接由 Claude Sonnet 5.6 秒回</div>
+        <div>• <strong>免費驗證</strong>：全程使用 <code class="bg-slate-200 px-1 rounded">openrouter/free</code>（0 元）</div>
+      </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-        <button id="testApiBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-800 transition">
-          <i data-lucide="wifi" class="w-3.5 h-3.5"></i>
-          <span>測試連線</span>
-        </button>
+      <div id="testResultBox" class="hidden rounded-xl px-3 py-2 text-xs font-medium"></div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+        <button id="testKeyBtn" type="button" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">測試連線</button>
         <div class="flex items-center gap-2">
-          <button id="clearApiKeyBtn" type="button" class="px-3 py-2 rounded-lg text-xs font-medium text-rose-700 hover:bg-rose-50 transition">清除 Key</button>
-          <button id="saveApiBtn" type="button" class="px-4 py-2 rounded-lg bg-[#14213D] hover:bg-[#1E3158] text-white text-xs font-semibold transition">儲存設定</button>
+          <button id="clearKeyBtn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50">清除</button>
+          <button id="saveSettingsBtn" type="button" class="px-4 py-2 rounded-xl bg-[#1A73E8] hover:bg-blue-700 text-white text-xs font-semibold">儲存</button>
         </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Preset Modal -->
-  <div id="presetModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-5 space-y-4 shadow-xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-slate-900">快速套用提問範例</h3>
-        <button id="closePresetModalBtn" type="button" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500" aria-label="關閉">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <div id="presetOptions" class="space-y-2.5"></div>
-    </div>
-  </div>
-
-  <!-- Clear Confirmation Modal -->
-  <div id="clearModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
-    <div class="bg-white rounded-2xl border border-slate-200 max-w-sm w-full p-5 space-y-4 shadow-xl">
-      <h3 class="text-base font-bold text-slate-900">確定清空討論紀錄？</h3>
-      <p class="text-sm text-slate-600">這會清除目前的討論紀錄、最終定稿與附件，保留你的 API Key 設定。</p>
-      <div class="flex justify-end gap-2">
-        <button id="cancelClearBtn" type="button" class="px-3.5 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50">取消</button>
-        <button id="confirmClearBtn" type="button" class="px-3.5 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-sm font-semibold">確認清空</button>
       </div>
     </div>
   </div>
@@ -315,212 +237,189 @@
   <!-- Lightbox Modal -->
   <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4">
     <div class="relative max-w-4xl max-h-[90vh] flex flex-col items-center gap-2">
-      <button id="closeLightboxBtn" type="button" class="self-end px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">關閉預覽</button>
-      <img id="lightboxImg" src="" alt="放大預覽圖片" class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain bg-slate-900" />
+      <button id="closeLightboxBtn" type="button" class="self-end px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold">關閉</button>
+      <img id="lightboxImg" src="" alt="圖片預覽" class="max-w-full max-h-[82vh] rounded-xl shadow-2xl object-contain" />
     </div>
   </div>
 
-  <!-- Toast Container -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- Toast -->
+  <div id="toastContainer" class="fixed bottom-24 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <script>
-    const STORAGE_KEY = 'ai_verify_room_v2';
     const API_KEY_STORAGE = 'ai_debate_openrouter_key_v1';
-    const QUOTA_STORAGE = 'ai_verify_quota_v2';
+    const CHAT_STORAGE = 'ai_clean_chat_v3';
 
-    const FREE_MODEL_PRESETS = [
-      { id: 'openrouter/free', label: 'openrouter/free（自動避塞車＋支援圖片）' },
-      { id: 'google/gemma-4-31b-it:free', label: 'Google Gemma 4 31B 支援圖片 (:free)' },
-      { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'NVIDIA Nemotron 3.5 Super VL 支援圖片 (:free)' },
-      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'NVIDIA Nemotron 3 Ultra 550B 純文字 (:free)' }
-    ];
-
-    const ROLE_META = {
-      active: { label: '參與討論', badgeClass: 'bg-blue-50 text-[#1D4ED8] border border-blue-200' },
-      verifier: { label: '查核定稿', badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200' },
-      off: { label: '休息', badgeClass: 'bg-slate-100 text-slate-500 border border-slate-200' }
-    };
-
-    const STAGE_META = {
-      answer: { label: '階段 1：獨立作答', badgeClass: 'bg-blue-50 text-[#1D4ED8] border border-blue-200', borderClass: 'border-l-4 border-l-[#1D4ED8]' },
-      question: { label: '階段 2：互相提問與驗證', badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200', borderClass: 'border-l-4 border-l-amber-500' },
-      final: { label: '階段 3：驗證後最終定稿', badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200', borderClass: 'border-l-4 border-l-emerald-600' },
-      manual: { label: '主持人／手動補充', badgeClass: 'bg-slate-100 text-slate-700 border border-slate-200', borderClass: 'border-l-4 border-l-slate-700' }
-    };
-
-    const INITIAL_DELEGATES = [
-      { id: 'gemini', name: 'AI 專家 A（結構分析）', short: 'A', color: '#2563EB', role: 'active', model: 'openrouter/free', style: '善於拆解問題結構、列出具體可行步驟' },
-      { id: 'chatgpt', name: 'AI 專家 B（實務挑錯）', short: 'B', color: '#0D9488', role: 'active', model: 'openrouter/free', style: '重視真實可行性、善於找出盲點與反例' },
-      { id: 'claude', name: 'AI 專家 C（嚴謹邏輯）', short: 'C', color: '#B45309', role: 'active', model: 'openrouter/free', style: '嚴謹檢視前提、文字精準度與邏輯連貫性' },
-      { id: 'perplexity', name: '查核統整官', short: '核', color: '#047857', role: 'verifier', model: 'openrouter/free', style: '負責交叉質詢各方答案、踢除沒根據的猜測並寫出最終定稿' },
-      { id: 'grok', name: 'AI 專家 D（逆向思考）', short: 'D', color: '#334155', role: 'off', model: 'openrouter/free', style: '喜歡從反直覺或犀利角度提出挑戰問題' }
-    ];
-
-    const PRESETS = [
-      {
-        title: '請逐頁檢視我上傳的簡報（PPT），找出邏輯跳躍、廢話太多的地方，並給我驗證後最直接的改寫版本。',
-        desc: '搭配左側「上傳 PPT / 文件」使用，讓 AI 互相抓簡報毛病並整理成一份定稿建議。'
+    const LINEUPS = {
+      fast_council: {
+        label: '⚡ 最新極速（3 AI 驗證）',
+        parallel: true,
+        experts: [
+          { name: 'Gemini 3.7 Flash', model: 'google/gemini-3.7-flash', angle: '結構清晰、重點條列' },
+          { name: 'GPT-6 Luna', model: 'openai/gpt-6-luna', angle: '實務可行、貼近日常需求' },
+          { name: 'DeepSeek V4.1 Flash', model: 'deepseek/deepseek-v4.1-flash', angle: '嚴謹挑錯、抓邏輯漏洞' }
+        ],
+        verifier: { name: 'Claude Sonnet 5.6', model: 'anthropic/claude-sonnet-5.6' }
       },
-      {
-        title: '幫我看這張圖（設計稿／企劃／畫面）：哪些地方有問題、怎麼改最有感？請互相挑剔彼此的建議。',
-        desc: '搭配左側「上傳圖片」或 Ctrl+V 貼圖使用。'
+      flagship_council: {
+        label: '🏆 最新旗艦（3 AI 驗證）',
+        parallel: true,
+        experts: [
+          { name: 'Gemini 4 Neon', model: 'google/gemini-4-neon', angle: '深度整合與結構化分析' },
+          { name: 'GPT-6.1 Terra', model: 'openai/gpt-6.1-terra', angle: '實務建議、文字與看圖精準' },
+          { name: 'Grok 4.7', model: 'x-ai/grok-4.7', angle: '犀利直接、抓盲點與反例' }
+        ],
+        verifier: { name: 'Claude Sonnet 5.6', model: 'anthropic/claude-sonnet-5.6' }
       },
-      {
-        title: '我想規劃一個週末兩天一夜的放鬆行程，預算 5,000 元以內、不想人擠人，請各提方案並互相質疑可行性後給我最終推薦。',
-        desc: '適合任何日常決策、規劃或比較問題。'
+      single_fast: {
+        label: '🚀 單一主力秒回',
+        parallel: false,
+        single: { name: 'Claude Sonnet 5.6', model: 'anthropic/claude-sonnet-5.6' }
+      },
+      free_council: {
+        label: '🆓 免費 3 AI 驗證',
+        parallel: false,
+        experts: [
+          { name: '免費 AI A（結構分析）', model: 'openrouter/free', angle: '拆解問題、提出清晰建議' },
+          { name: '免費 AI B（實務挑錯）', model: 'openrouter/free', angle: '挑出盲點與不合理之處' }
+        ],
+        verifier: { name: '免費查核統整', model: 'openrouter/free' }
       }
-    ];
+    };
 
     let state = {
-      topic: '',
-      wordLimit: '250',
-      ecoMode: true,
-      topicDoc: null,
-      topicImages: [],
-      delegates: JSON.parse(JSON.stringify(INITIAL_DELEGATES)),
-      speeches: [],
-      finalAnswer: null,
-      stageFilter: 'all',
-      sortNewestFirst: true
+      lineup: 'fast_council',
+      webSearch: false,
+      messages: [] // { id, role: 'user'|'assistant', text, images:[], doc:{name,meta,content}|null, deliberations:[], statusText, errorText, lineupLabel, webUsed }
     };
 
     let openRouterKey = '';
-    let isAutoRunning = false;
-    let stopAutoRequested = false;
-    let liveThinking = null;
-
-    function getTodayStr() {
-      const d = new Date();
-      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-    }
-
-    function getQuotaCount() {
-      try {
-        const raw = JSON.parse(localStorage.getItem(QUOTA_STORAGE) || '{}');
-        if (raw.date === getTodayStr()) return raw.count || 0;
-      } catch (e) {}
-      return 0;
-    }
-
-    function bumpQuotaCount() {
-      const next = getQuotaCount() + 1;
-      try {
-        localStorage.setItem(QUOTA_STORAGE, JSON.stringify({ date: getTodayStr(), count: next }));
-      } catch (e) {}
-      document.getElementById('quotaCountText').textContent = next;
-    }
+    let pendingImages = [];
+    let pendingDoc = null;
+    let isRunning = false;
+    let stopRequested = false;
+    let activeControllers = [];
 
     function loadState() {
+      try { openRouterKey = localStorage.getItem(API_KEY_STORAGE) || ''; } catch (e) {}
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
+        const raw = localStorage.getItem(CHAT_STORAGE);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.delegates)) {
+          if (parsed && Array.isArray(parsed.messages)) {
             state = { ...state, ...parsed };
           }
         }
       } catch (e) {}
-      try {
-        openRouterKey = localStorage.getItem(API_KEY_STORAGE) || '';
-      } catch (e) {
-        openRouterKey = '';
-      }
-      document.getElementById('quotaCountText').textContent = getQuotaCount();
     }
 
     function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {}
+      try { localStorage.setItem(CHAT_STORAGE, JSON.stringify(state)); } catch (e) {}
     }
 
-    function showToast(message) {
-      const container = document.getElementById('toastContainer');
+    function showToast(msg) {
+      const box = document.getElementById('toastContainer');
       const el = document.createElement('div');
-      el.className = 'toast-enter pointer-events-auto bg-slate-900 text-white text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-lg border border-slate-700';
-      el.textContent = message;
-      container.appendChild(el);
+      el.className = 'toast-enter pointer-events-auto bg-slate-900 text-white text-xs font-medium px-3.5 py-2 rounded-full shadow-lg';
+      el.textContent = msg;
+      box.appendChild(el);
       setTimeout(() => {
         el.style.opacity = '0';
-        el.style.transition = 'opacity 200ms ease';
-        setTimeout(() => el.remove(), 220);
-      }, 2800);
+        el.style.transition = 'opacity 180ms ease';
+        setTimeout(() => el.remove(), 200);
+      }, 2500);
     }
 
-    function copyText(text, successMsg) {
+    function copyText(text, msg) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => fallbackCopy(text, msg));
       } else {
-        fallbackCopy(text, successMsg);
+        fallbackCopy(text, msg);
       }
     }
 
-    function fallbackCopy(text, successMsg) {
+    function fallbackCopy(text, msg) {
       const ta = document.createElement('textarea');
       ta.value = text;
       ta.style.position = 'fixed';
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      try {
-        document.execCommand('copy');
-        showToast(successMsg);
-      } catch (e) {
-        showToast('無法自動複製，請手動選取文字複製');
-      }
+      try { document.execCommand('copy'); showToast(msg); } catch (e) {}
       ta.remove();
     }
 
-    function sleep(ms) {
-      return new Promise(resolve => setTimeout(resolve, ms));
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function getSpeakerInfo(id) {
-      if (id === 'moderator') {
-        return { id: 'moderator', name: '主持人（你）', short: '你', color: '#1E293B', role: 'manual', style: '' };
-      }
-      return state.delegates.find(d => d.id === id) || state.delegates[0];
-    }
+    // Safe lightweight Markdown renderer
+    function renderMarkdown(md) {
+      if (!md) return '';
+      const escaped = escapeHtml(md);
+      const lines = escaped.split('\n');
+      let html = '';
+      let inUl = false;
+      let inOl = false;
 
-    function getTopicDocPromptBlock() {
-      if (!state.topicDoc || !state.topicDoc.content) return '';
-      const maxLen = 12000;
-      const body = state.topicDoc.content.length > maxLen
-        ? state.topicDoc.content.slice(0, maxLen) + '\n...(檔案過長已截斷後半段)'
-        : state.topicDoc.content;
-      return `\n【附件：${state.topicDoc.name}（${state.topicDoc.meta || ''}）】\n${body}\n`;
+      const formatInline = (s) => {
+        return s
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+          .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+          .replace(/`([^`]+)`/g, '<code>$1</code>');
+      };
+
+      const closeLists = () => {
+        if (inUl) { html += '</ul>'; inUl = false; }
+        if (inOl) { html += '</ol>'; inOl = false; }
+      };
+
+      lines.forEach(rawLine => {
+        const line = rawLine.trim();
+        if (!line) {
+          closeLists();
+          return;
+        }
+        if (/^###\s+/.test(line)) {
+          closeLists();
+          html += `<h4>${formatInline(line.replace(/^###\s+/, ''))}</h4>`;
+        } else if (/^##\s+/.test(line)) {
+          closeLists();
+          html += `<h3>${formatInline(line.replace(/^##\s+/, ''))}</h3>`;
+        } else if (/^[-*•]\s+/.test(line)) {
+          if (inOl) { html += '</ol>'; inOl = false; }
+          if (!inUl) { html += '<ul>'; inUl = true; }
+          html += `<li>${formatInline(line.replace(/^[-*•]\s+/, ''))}</li>`;
+        } else if (/^\d+\.\s+/.test(line)) {
+          if (inUl) { html += '</ul>'; inUl = false; }
+          if (!inOl) { html += '<ol>'; inOl = true; }
+          html += `<li>${formatInline(line.replace(/^\d+\.\s+/, ''))}</li>`;
+        } else {
+          closeLists();
+          html += `<p>${formatInline(line)}</p>`;
+        }
+      });
+      closeLists();
+      return html;
     }
 
     async function parsePptxFile(file) {
-      if (!window.JSZip) throw new Error('PPT 解析元件尚未載入，請稍後再試');
+      if (!window.JSZip) throw new Error('PPT 解析元件尚未載入');
       const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
       const slideFiles = Object.keys(zip.files)
-        .filter(name => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+        .filter(n => /^ppt\/slides\/slide\d+\.xml$/i.test(n))
         .sort((a, b) => parseInt(a.match(/slide(\d+)\.xml/i)[1], 10) - parseInt(b.match(/slide(\d+)\.xml/i)[1], 10));
-
-      if (slideFiles.length === 0) throw new Error('找不到投影片內容，請確認是正常的 .pptx 檔');
+      if (slideFiles.length === 0) throw new Error('找不到投影片內容');
 
       const parser = new DOMParser();
-      const slidesOut = [];
+      const out = [];
       for (let i = 0; i < slideFiles.length; i++) {
         const xmlDoc = parser.parseFromString(await zip.files[slideFiles[i]].async('string'), 'application/xml');
         const lines = Array.from(xmlDoc.getElementsByTagName('a:p'))
           .map(p => Array.from(p.getElementsByTagName('a:t')).map(t => t.textContent || '').join('').trim())
           .filter(Boolean);
-
-        const slideNum = slideFiles[i].match(/slide(\d+)\.xml/i)[1];
-        const notePath = `ppt/notesSlides/notesSlide${slideNum}.xml`;
-        let noteText = '';
-        if (zip.files[notePath]) {
-          const noteDoc = parser.parseFromString(await zip.files[notePath].async('string'), 'application/xml');
-          const noteLines = Array.from(noteDoc.getElementsByTagName('a:p'))
-            .map(p => Array.from(p.getElementsByTagName('a:t')).map(t => t.textContent || '').join('').trim())
-            .filter(Boolean);
-          if (noteLines.length > 0) noteText = '\n[講者備忘錄] ' + noteLines.join(' ');
-        }
-        slidesOut.push(`--- 第 ${i + 1} 頁 ---\n${lines.length ? lines.join('\n') : '（此頁無純文字）'}${noteText}`);
+        out.push(`--- 第 ${i + 1} 頁 ---\n${lines.length ? lines.join('\n') : '（此頁無純文字）'}`);
       }
-      return { name: file.name, meta: `共 ${slideFiles.length} 頁投影片`, content: slidesOut.join('\n\n') };
+      return { name: file.name, meta: `${slideFiles.length} 頁投影片`, content: out.join('\n\n') };
     }
 
     function compressImageFile(file) {
@@ -535,10 +434,10 @@
               if (w >= h) { h = Math.round((h * maxDim) / w); w = maxDim; }
               else { w = Math.round((w * maxDim) / h); h = maxDim; }
             }
-            const canvas = document.createElement('canvas');
-            canvas.width = w; canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-            resolve(canvas.toDataURL('image/jpeg', 0.82));
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            c.getContext('2d').drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL('image/jpeg', 0.82));
           };
           img.onerror = reject;
           img.src = ev.target.result;
@@ -548,793 +447,687 @@
       });
     }
 
-    async function callOpenRouter(modelId, promptText, images = [], retryLeft = 2) {
-      const key = openRouterKey.trim();
-      if (!key) throw new Error('尚未設定 OpenRouter API Key');
+    function scrollToBottom() {
+      const area = document.getElementById('chatScrollArea');
+      area.scrollTop = area.scrollHeight;
+    }
 
-      const targetModel = modelId || 'openrouter/free';
+    async function callOpenRouter({ model, messages, useWeb, onChunk, retryLeft = 1 }) {
+      const key = openRouterKey.trim();
+      if (!key) throw new Error('尚未設定 OpenRouter API Key，請點右上角「設定」填入。');
+
+      const controller = new AbortController();
+      activeControllers.push(controller);
+      let timedOut = false;
+      const timer = setTimeout(() => { timedOut = true; controller.abort(); }, 30000);
+
+      const payload = {
+        model,
+        stream: Boolean(onChunk),
+        messages
+      };
+      if (useWeb) {
+        payload.plugins = [{ id: 'web', max_results: 3 }];
+      }
+
       let res;
       try {
         res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
           method: 'POST',
+          signal: controller.signal,
           headers: {
             'Authorization': `Bearer ${key}`,
             'Content-Type': 'application/json',
-            'X-Title': 'AI Cross-Verification Room'
+            'X-Title': 'AI Cross-Verification Chat'
           },
-          body: JSON.stringify({
-            model: targetModel,
-            messages: [{
-              role: 'user',
-              content: (images && images.length > 0)
-                ? [{ type: 'text', text: promptText }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))]
-                : promptText
-            }]
-          })
+          body: JSON.stringify(payload)
         });
-      } catch (netErr) {
-        throw new Error('無法連線至 OpenRouter，請確認網路狀態');
+      } catch (err) {
+        clearTimeout(timer);
+        if (stopRequested) throw new Error('已停止');
+        if (timedOut && retryLeft > 0) {
+          return callOpenRouter({ model, messages, useWeb, onChunk, retryLeft: retryLeft - 1 });
+        }
+        throw new Error(timedOut ? '模型回應逾時，請再試一次' : '無法連線至 OpenRouter');
       }
-
-      let data = null;
-      try { data = await res.json(); } catch (e) {}
 
       if (!res.ok) {
-        if (retryLeft > 0 && (res.status === 429 || res.status === 502 || res.status === 503)) {
-          const waitSec = retryLeft === 2 ? 3 : 5;
-          const fallbackModel = targetModel !== 'openrouter/free'
-            ? 'openrouter/free'
-            : (images.length > 0 ? 'nvidia/nemotron-3.5-super-vl:free' : 'openrouter/free');
-          setAutoRunningUI(true, `免費模型暫時壅塞（${res.status}），${waitSec} 秒後自動換備援模型重試...`);
-          await sleep(waitSec * 1000);
-          return callOpenRouter(fallbackModel, promptText, images, retryLeft - 1);
-        }
-        const msg = data?.error?.message || `HTTP ${res.status}`;
+        clearTimeout(timer);
+        let data = null;
+        try { data = await res.json(); } catch (e) {}
         if (res.status === 401) throw new Error('API Key 無效（401）');
-        if (res.status === 402) throw new Error('帳戶餘額不足，請確認選用的是 :free 模型（402）');
-        if (res.status === 429) throw new Error('已達 OpenRouter 免費頻率或每日 50 次上限，可稍等再試或點「手動插話／複製指令」改手動');
-        throw new Error(`OpenRouter 錯誤：${msg}`);
+        if (res.status === 402) throw new Error('OpenRouter 餘額不足（402）：使用「最新極速／旗艦」或「聯網搜尋」需在 OpenRouter Credits 儲值小額點數（例如 $5），或可先切到右下角「🆓 免費 3 AI 驗證」並關閉聯網。');
+        if (res.status === 404) throw new Error('找不到可用模型（404）：若用免費模式，請至 OpenRouter → Settings → Privacy 開啟免費模型權限。');
+        if (res.status === 429) throw new Error('超過免費頻率上限（429），請稍等 10 秒再試，或改用最新付費陣容。');
+        throw new Error(data?.error?.message || `OpenRouter 錯誤（HTTP ${res.status}）`);
       }
 
-      bumpQuotaCount();
-      const content = data?.choices?.[0]?.message?.content?.trim();
-      if (!content) throw new Error('模型回傳空白內容，請再試一次');
-      return { text: content, usedModel: data?.model || targetModel };
-    }
-
-    function setAutoRunningUI(running, statusText) {
-      isAutoRunning = running;
-      const banner = document.getElementById('autoRunBanner');
-      const statusEl = document.getElementById('autoRunStatusText');
-      const runBtn = document.getElementById('runVerifyBtn');
-      runBtn.disabled = running;
-      runBtn.classList.toggle('opacity-50', running);
-
-      if (running) {
-        banner.classList.remove('hidden');
-        statusEl.textContent = statusText || '正在執行中...';
-        if (liveThinking) liveThinking.stageText = statusText;
-      } else {
-        banner.classList.add('hidden');
-        liveThinking = null;
-      }
-      renderTranscript();
-    }
-
-    async function runVerificationWorkflow() {
-      if (!openRouterKey.trim()) {
-        showToast('請先點右上角「API 設定」貼上免費的 OpenRouter Key');
-        openApiModal();
-        return;
-      }
-      const topicText = state.topic.trim();
-      const docBlock = getTopicDocPromptBlock();
-      const images = state.topicImages || [];
-      if (!topicText && !docBlock && images.length === 0) {
-        showToast('請先輸入問題、上傳 PPT/文件或圖片');
-        document.getElementById('topicInput').focus();
-        return;
+      if (!onChunk) {
+        clearTimeout(timer);
+        const data = await res.json();
+        const text = data?.choices?.[0]?.message?.content?.trim();
+        if (!text) throw new Error('模型回傳空白');
+        return { text, usedModel: data?.model || model };
       }
 
-      const panelists = state.delegates.filter(d => d.role === 'active');
-      const verifier = state.delegates.find(d => d.role === 'verifier') || panelists[panelists.length - 1];
-      if (panelists.length < 2) {
-        showToast('請至少讓 2 位 AI 處於「參與討論」狀態，才能互相提問驗證');
-        return;
-      }
-
-      stopAutoRequested = false;
-      state.speeches = [];
-      state.finalAnswer = null;
-      saveState();
-      renderAll();
-
-      const stage1Answers = [];
-
-      // Stage 1: Independent answers from each active AI
-      for (let i = 0; i < panelists.length; i++) {
-        if (stopAutoRequested) break;
-        const sp = panelists[i];
-        liveThinking = { speakerId: sp.id, stageText: `階段 1/3：${sp.name} 正在獨立思考並提出初版答案...` };
-        setAutoRunningUI(true, liveThinking.stageText);
-
-        const p1 = `你正在參與「AI 交叉驗證會議室」，請全程使用繁體中文（台灣用語）。
-【使用者問題／需求】${topicText || '（請直接針對附件或附圖給予具體分析與建議）'}${docBlock}
-【你的專長視角】${sp.name}（${sp.style}）
-請先獨立給出你認為最正確、最有用的回答（約 ${state.wordLimit} 字以內）：
-- 只說你有把握的事，不確定的地方要誠實標註「待確認」，不要瞎掰。
-- 直接輸出重點內容，不要加寒暄開場白。`;
-
-        try {
-          const res = await callOpenRouter(sp.model || 'openrouter/free', p1, images);
-          const now = new Date();
-          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          stage1Answers.push({ name: sp.name, text: res.text });
-          state.speeches.push({
-            id: 'sp-a-' + Date.now() + '-' + i,
-            speakerId: sp.id,
-            stage: 'answer',
-            text: res.text,
-            modelUsed: res.usedModel,
-            flagged: false,
-            time: timeStr
-          });
-          saveState();
-          renderAll();
-          await sleep(1500);
-        } catch (err) {
-          showToast(`${sp.name} 失敗：${err.message}`);
-          setAutoRunningUI(false, '');
-          return;
-        }
-      }
-
-      if (stopAutoRequested) {
-        setAutoRunningUI(false, '');
-        showToast('已停止討論');
-        return;
-      }
-
-      const stage1Summary = stage1Answers.map(a => `【${a.name} 的回答】\n${a.text}`).join('\n\n');
-      const stage2Questions = [];
-
-      // Stage 2: Cross-questioning & verification
-      if (!state.ecoMode) {
-        // Deep mode: each panelist questions the others
-        for (let i = 0; i < panelists.length; i++) {
-          if (stopAutoRequested) break;
-          const sp = panelists[i];
-          liveThinking = { speakerId: sp.id, stageText: `階段 2/3：${sp.name} 正在針對其他 AI 的答案提出質疑與驗證問題...` };
-          setAutoRunningUI(true, liveThinking.stageText);
-
-          const p2 = `你正在參與「AI 交叉驗證會議室」的互相提問階段，請用繁體中文。
-【使用者原問題】${topicText || '（見附件與附圖）'}${docBlock}
-【各家 AI 的第一輪回答】
-${stage1Summary}
-
-請你（${sp.name}）直接檢視其他 AI 的答案，並以「互相提出問題與查核」的方式回覆（約 ${state.wordLimit} 字以內）：
-1. 指出別人的答案哪裡可能有錯、漏掉關鍵前提、過度武斷或不夠具體，直接向對方提出 2 個具體驗證問題；
-2. 回答其他角度可能質疑你的地方，給出修正後的共識點。`;
-
-          try {
-            const res = await callOpenRouter(sp.model || 'openrouter/free', p2, images);
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-            stage2Questions.push({ name: sp.name, text: res.text });
-            state.speeches.push({
-              id: 'sp-q-' + Date.now() + '-' + i,
-              speakerId: sp.id,
-              stage: 'question',
-              text: res.text,
-              modelUsed: res.usedModel,
-              flagged: false,
-              time: timeStr
-            });
-            saveState();
-            renderAll();
-            await sleep(1500);
-          } catch (err) {
-            showToast(`${sp.name} 互問失敗：${err.message}`);
-            setAutoRunningUI(false, '');
-            return;
+      // Streaming mode
+      let fullText = '';
+      let usedModel = model;
+      try {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          clearTimeout(timer);
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          for (const line of lines) {
+            const t = line.trim();
+            if (!t.startsWith('data:')) continue;
+            const p = t.slice(5).trim();
+            if (p === '[DONE]') continue;
+            try {
+              const chunk = JSON.parse(p);
+              if (chunk.model) usedModel = chunk.model;
+              const delta = chunk.choices?.[0]?.delta?.content || '';
+              if (delta) {
+                fullText += delta;
+                onChunk(fullText);
+              }
+            } catch (e) {}
           }
         }
+      } finally {
+        clearTimeout(timer);
       }
 
-      if (stopAutoRequested) {
-        setAutoRunningUI(false, '');
-        showToast('已停止討論');
+      if (!fullText.trim()) throw new Error('模型回傳空白，請再試一次');
+      return { text: fullText.trim(), usedModel };
+    }
+
+    function buildHistoryText() {
+      const recent = state.messages.slice(-6, -1); // exclude current assistant placeholder
+      if (recent.length === 0) return '';
+      return recent.map(m => {
+        const who = m.role === 'user' ? '使用者' : 'AI 驗證定稿';
+        return `【${who}】${m.text.slice(0, 600)}`;
+      }).join('\n\n');
+    }
+
+    function buildUserContent(promptText, images) {
+      if (images && images.length > 0) {
+        return [{ type: 'text', text: promptText }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))];
+      }
+      return promptText;
+    }
+
+    async function handleSend() {
+      if (isRunning) {
+        stopRequested = true;
+        activeControllers.forEach(c => { try { c.abort(); } catch (e) {} });
+        activeControllers = [];
+        setRunning(false);
+        showToast('已停止');
         return;
       }
 
-      // Stage 3 (Eco mode combines Cross-Questioning + Final Verified Answer into 1 call to save quota!)
-      liveThinking = { speakerId: verifier.id, stageText: state.ecoMode ? `最終階段：${verifier.name} 正在交叉提問查核並產出驗證後最終答案...` : `階段 3/3：${verifier.name} 正在統整所有驗證結果產出最終答案...` };
-      setAutoRunningUI(true, liveThinking.stageText);
+      const inputEl = document.getElementById('chatInput');
+      const text = inputEl.value.trim();
+      if (!text && pendingImages.length === 0 && !pendingDoc) return;
 
-      const stage2Block = stage2Questions.length > 0
-        ? `\n【第二階段：各方互相提問與驗證】\n${stage2Questions.map(q => `【${q.name} 的質疑與驗證】\n${q.text}`).join('\n\n')}\n`
+      if (!openRouterKey.trim()) {
+        showToast('請先填入 OpenRouter API Key');
+        openSettings();
+        return;
+      }
+
+      const userMsg = {
+        id: 'u-' + Date.now(),
+        role: 'user',
+        text: text || (pendingDoc ? `請幫我檢視《${pendingDoc.name}》並給出修改建議` : '請幫我看這些圖片並給建議'),
+        images: [...pendingImages],
+        doc: pendingDoc ? { ...pendingDoc } : null
+      };
+
+      const lineup = LINEUPS[state.lineup] || LINEUPS.fast_council;
+      const assistantMsg = {
+        id: 'a-' + Date.now(),
+        role: 'assistant',
+        text: '',
+        deliberations: [],
+        statusText: lineup.single ? `正在由 ${lineup.single.name} 思考回應中...` : `正在讓 ${lineup.experts.length} 位 AI 並行思考與找答案...`,
+        errorText: '',
+        lineupLabel: lineup.label,
+        webUsed: state.webSearch
+      };
+
+      state.messages.push(userMsg, assistantMsg);
+      inputEl.value = '';
+      inputEl.style.height = 'auto';
+      pendingImages = [];
+      pendingDoc = null;
+      renderPendingAttachments();
+      saveState();
+      renderMessages();
+      scrollToBottom();
+
+      stopRequested = false;
+      activeControllers = [];
+      setRunning(true);
+
+      const historyCtx = buildHistoryText();
+      const docCtx = userMsg.doc
+        ? `\n【附件：${userMsg.doc.name}（${userMsg.doc.meta}）】\n${userMsg.doc.content.slice(0, 12000)}\n`
         : '';
-
-      const pFinal = `你是「AI 交叉驗證會議室」的查核統整官（${verifier.name}），請用繁體中文（台灣用語）作答。
-【使用者原問題】${topicText || '（見附件與附圖）'}${docBlock}
-
-【各家 AI 的獨立回答】
-${stage1Summary}
-${stage2Block}
-請嚴格執行交叉查核，不要把各家講的話隨便拼在一起，請依序輸出三個清楚的段落：
-1. 【🔍 互相提問與抓出的漏洞】：列出你對上述各家答案提出的關鍵質疑（哪裡互相矛盾、哪裡缺乏根據、哪裡太籠統）。
-2. 【✅ 驗證後的最終答案】：只保留經得起邏輯與各方檢驗的內容，直接給使用者一份最完整、可直接使用的最終版本。
-3. 【⚠️ 無法自動驗證／建議人工確認處】：誠實列出需要即時查證或由使用者自行拍板的 1–3 個點（若無則簡短說明）。`;
+      const historyBlock = historyCtx ? `\n【先前對話脈絡】\n${historyCtx}\n` : '';
 
       try {
-        const res = await callOpenRouter(verifier.model || 'openrouter/free', pFinal, images);
-        const now = new Date();
-        const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        if (lineup.single) {
+          const prompt = `請用繁體中文（台灣用語）直接、具體且有條理地回答使用者問題。若不確定最新資訊請誠實說明，不要瞎掰。\n${historyBlock}${docCtx}\n【使用者問題】${userMsg.text}`;
+          const res = await callOpenRouter({
+            model: lineup.single.model,
+            useWeb: state.webSearch,
+            messages: [{ role: 'user', content: buildUserContent(prompt, userMsg.images) }],
+            onChunk: (partial) => {
+              assistantMsg.text = partial;
+              updateAssistantDom(assistantMsg);
+            }
+          });
+          assistantMsg.text = res.text;
+          assistantMsg.statusText = '';
+        } else {
+          // Stage 1: Experts answer (parallel for paid, sequential for free)
+          const runExpert = async (exp) => {
+            const p = `你正在參與多 AI 交叉驗證，請用繁體中文（台灣用語）針對使用者需求給出最具體、有用的精煉答案（約 250 字內）。只說有把握的事，不確定處請標註待確認。\n【你的視角】${exp.angle}${historyBlock}${docCtx}\n【使用者問題】${userMsg.text}`;
+            const res = await callOpenRouter({
+              model: exp.model,
+              useWeb: state.webSearch,
+              messages: [{ role: 'user', content: buildUserContent(p, userMsg.images) }]
+            });
+            return { name: exp.name, modelUsed: res.usedModel, text: res.text };
+          };
 
-        state.finalAnswer = {
-          text: res.text,
-          meta: `由 ${verifier.name} 交叉驗證 ${panelists.map(p => p.short).join(' / ')} 結果定稿 · ${timeStr}`
-        };
-        state.speeches.push({
-          id: 'sp-f-' + Date.now(),
-          speakerId: verifier.id,
-          stage: 'final',
-          text: res.text,
-          modelUsed: res.usedModel,
-          flagged: false,
-          time: timeStr
-        });
-        saveState();
-        renderAll();
-        showToast('交叉驗證完成！最終答案已置頂');
+          if (lineup.parallel) {
+            const results = await Promise.all(lineup.experts.map(runExpert));
+            assistantMsg.deliberations = results;
+          } else {
+            for (let i = 0; i < lineup.experts.length; i++) {
+              if (stopRequested) throw new Error('已停止');
+              assistantMsg.statusText = `正在等待 ${lineup.experts[i].name} 回覆（${i + 1}/${lineup.experts.length}）...`;
+              updateAssistantDom(assistantMsg);
+              const r = await runExpert(lineup.experts[i]);
+              assistantMsg.deliberations.push(r);
+              updateAssistantDom(assistantMsg);
+            }
+          }
+
+          if (stopRequested) throw new Error('已停止');
+
+          // Stage 2: Verifier cross-checks all expert answers and streams the final verified answer!
+          assistantMsg.statusText = `正在由 ${lineup.verifier.name} 交叉查核各方答案並撰寫最終定稿...`;
+          updateAssistantDom(assistantMsg);
+
+          const summary = assistantMsg.deliberations.map(d => `【${d.name}】\n${d.text}`).join('\n\n');
+          const verifierPrompt = `你是最終查核統整官，請用繁體中文（台灣用語）直接給使用者一份乾淨、精準、已經過交叉驗證的最終答案。
+${historyBlock}${docCtx}
+【使用者原問題】${userMsg.text}
+
+【各組 AI 剛剛各自找出的結果】
+${summary}
+
+請你：
+1. 自動比對各組 AI 的答案，踢除互相矛盾、瞎掰或過於籠統的廢話；
+2. 直接輸出最清晰、可直接使用的最終答案（不用囉嗦過程）；
+3. 若有無法 100% 確認的即時資訊或關鍵取捨，在最後用 1–2 句簡短提醒即可。`;
+
+          const finalRes = await callOpenRouter({
+            model: lineup.verifier.model,
+            useWeb: state.webSearch,
+            messages: [{ role: 'user', content: buildUserContent(verifierPrompt, userMsg.images) }],
+            onChunk: (partial) => {
+              assistantMsg.text = partial;
+              updateAssistantDom(assistantMsg);
+            }
+          });
+          assistantMsg.text = finalRes.text;
+          assistantMsg.statusText = '';
+        }
       } catch (err) {
-        showToast(`最終定稿失敗：${err.message}`);
+        assistantMsg.statusText = '';
+        assistantMsg.errorText = err.message || '發生錯誤，請稍後再試';
       } finally {
-        setAutoRunningUI(false, '');
-      }
-    }
-
-    function renderDelegates() {
-      const container = document.getElementById('delegateList');
-      container.innerHTML = '';
-
-      const activeCount = state.delegates.filter(d => d.role === 'active').length;
-      const estimatedCalls = state.ecoMode ? (activeCount + 1) : (activeCount * 2 + 1);
-      document.getElementById('estimatedCallsBadge').textContent = `預計 ${estimatedCalls} 次請求`;
-
-      state.delegates.forEach(d => {
-        const meta = ROLE_META[d.role] || ROLE_META.off;
-        const card = document.createElement('div');
-        card.className = `rounded-xl border border-slate-200 p-2.5 flex items-center justify-between gap-2 ${d.role === 'off' ? 'opacity-55 bg-slate-50' : 'bg-white'}`;
-        card.innerHTML = `
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:${d.color}">${d.short}</div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-slate-900 truncate">${d.name}</div>
-              <div class="text-[11px] text-slate-500 truncate">${d.style}</div>
-            </div>
-          </div>
-          <select class="role-select text-xs font-semibold rounded-md px-2 py-1 border focus:outline-none cursor-pointer ${meta.badgeClass}" aria-label="${d.name} 狀態">
-            <option value="active" ${d.role === 'active' ? 'selected' : ''}>參與討論</option>
-            <option value="verifier" ${d.role === 'verifier' ? 'selected' : ''}>查核定稿</option>
-            <option value="off" ${d.role === 'off' ? 'selected' : ''}>休息</option>
-          </select>
-        `;
-        card.querySelector('.role-select').addEventListener('change', (e) => {
-          d.role = e.target.value;
-          saveState();
-          renderDelegates();
-        });
-        container.appendChild(card);
-      });
-
-      // Populate manual speaker dropdown
-      const ms = document.getElementById('manualSpeakerSelect');
-      const prev = ms.value;
-      ms.innerHTML = `<option value="moderator">主持人（你）</option>` +
-        state.delegates.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
-      if (prev) ms.value = prev;
-    }
-
-    function renderTopicDoc() {
-      const wrap = document.getElementById('topicDocPreview');
-      wrap.innerHTML = '';
-      if (!state.topicDoc) return;
-      const card = document.createElement('div');
-      card.className = 'rounded-lg border border-amber-200 bg-amber-50/70 p-2.5 space-y-2';
-      card.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <i data-lucide="file-text" class="w-4 h-4 text-amber-700 shrink-0"></i>
-            <div class="min-w-0">
-              <div class="doc-name text-xs font-bold text-slate-900 truncate"></div>
-              <div class="doc-meta text-[11px] text-amber-800"></div>
-            </div>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" class="toggle-doc-btn px-2 py-0.5 rounded bg-white border border-amber-200 text-[11px] font-medium text-amber-900">預覽</button>
-            <button type="button" class="remove-doc-btn p-1 rounded text-slate-500 hover:text-rose-700" aria-label="移除檔案">×</button>
-          </div>
-        </div>
-        <pre class="doc-pre hidden text-[11px] leading-relaxed text-slate-700 bg-white border border-amber-200 rounded p-2 max-h-36 overflow-y-auto whitespace-pre-wrap font-sans chamber-scroll"></pre>
-      `;
-      card.querySelector('.doc-name').textContent = state.topicDoc.name;
-      card.querySelector('.doc-meta').textContent = state.topicDoc.meta || '';
-      const pre = card.querySelector('.doc-pre');
-      pre.textContent = state.topicDoc.content;
-      card.querySelector('.toggle-doc-btn').addEventListener('click', (e) => {
-        const hidden = pre.classList.toggle('hidden');
-        e.target.textContent = hidden ? '預覽' : '收合';
-      });
-      card.querySelector('.remove-doc-btn').addEventListener('click', () => {
-        state.topicDoc = null;
+        setRunning(false);
         saveState();
-        renderTopicDoc();
-      });
-      wrap.appendChild(card);
-    }
-
-    function renderTopicImages() {
-      const wrap = document.getElementById('topicImagesPreview');
-      wrap.innerHTML = '';
-      (state.topicImages || []).forEach((src, idx) => {
-        const box = document.createElement('div');
-        box.className = 'relative';
-        box.innerHTML = `
-          <img src="${src}" alt="附圖" class="h-16 w-16 rounded-lg object-cover border border-slate-200 cursor-zoom-in" />
-          <button type="button" class="remove-img-btn absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center hover:bg-rose-600" aria-label="移除圖片">×</button>
-        `;
-        box.querySelector('img').addEventListener('click', () => openLightbox(src));
-        box.querySelector('.remove-img-btn').addEventListener('click', () => {
-          state.topicImages.splice(idx, 1);
-          saveState();
-          renderTopicImages();
-        });
-        wrap.appendChild(box);
-      });
-    }
-
-    function renderModeToggle() {
-      const ecoBtn = document.getElementById('modeEcoBtn');
-      const deepBtn = document.getElementById('modeDeepBtn');
-      if (state.ecoMode) {
-        ecoBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-[#14213D] text-white transition';
-        deepBtn.className = 'px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition';
-      } else {
-        deepBtn.className = 'px-2.5 py-1 rounded-md font-semibold bg-[#14213D] text-white transition';
-        ecoBtn.className = 'px-2.5 py-1 rounded-md font-semibold text-slate-600 hover:text-slate-900 transition';
+        renderMessages();
+        scrollToBottom();
       }
-      const dot = document.getElementById('apiStatusDot');
-      dot.className = openRouterKey.trim() ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-slate-400';
     }
 
-    function renderFinalAnswer() {
-      const card = document.getElementById('finalAnswerCard');
-      if (!state.finalAnswer || !state.finalAnswer.text) {
-        card.classList.add('hidden');
+    function setRunning(running) {
+      isRunning = running;
+      const btn = document.getElementById('sendBtn');
+      const icon = document.getElementById('sendBtnIcon');
+      if (running) {
+        btn.className = 'w-9 h-9 rounded-full bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center transition shrink-0';
+        icon.setAttribute('data-lucide', 'square');
+      } else {
+        btn.className = 'w-9 h-9 rounded-full bg-[#1A73E8] hover:bg-blue-700 text-white flex items-center justify-center transition shrink-0';
+        icon.setAttribute('data-lucide', 'arrow-up');
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function updateAssistantDom(msg) {
+      const container = document.getElementById(`msg-${msg.id}`);
+      if (!container) {
+        renderMessages();
         return;
       }
-      card.classList.remove('hidden');
-      document.getElementById('finalAnswerMeta').textContent = state.finalAnswer.meta || '';
-      document.getElementById('finalAnswerBody').textContent = state.finalAnswer.text;
+      const statusEl = container.querySelector('.ai-status');
+      const bodyEl = container.querySelector('.ai-body');
+      if (statusEl) {
+        if (msg.statusText) {
+          statusEl.classList.remove('hidden');
+          statusEl.querySelector('.status-label').textContent = msg.statusText;
+        } else {
+          statusEl.classList.add('hidden');
+        }
+      }
+      if (bodyEl && msg.text) {
+        bodyEl.innerHTML = renderMarkdown(msg.text);
+      }
+      scrollToBottom();
     }
 
-    function renderTranscript() {
-      const list = document.getElementById('transcriptList');
+    function renderMessages() {
+      const welcome = document.getElementById('welcomeState');
+      const list = document.getElementById('messagesList');
       list.innerHTML = '';
 
-      document.getElementById('speechCountBadge').textContent = `${state.speeches.length} 則`;
-      document.getElementById('sortBtnLabel').textContent = state.sortNewestFirst ? '最新在上' : '由舊到新';
-
-      if (liveThinking) {
-        const lsp = getSpeakerInfo(liveThinking.speakerId);
-        const tc = document.createElement('div');
-        tc.className = 'rounded-xl border-2 border-dashed border-sky-300 bg-sky-50/80 p-4 flex items-center gap-3';
-        tc.innerHTML = `
-          <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 animate-pulse" style="background:${lsp.color}">${lsp.short}</div>
-          <div class="min-w-0">
-            <div class="text-sm font-bold text-slate-900">${lsp.name} 正在處理中...</div>
-            <div class="text-xs text-sky-800">${liveThinking.stageText}</div>
-          </div>
-        `;
-        list.appendChild(tc);
-      }
-
-      const filtered = state.speeches.filter(s => state.stageFilter === 'all' || s.stage === state.stageFilter);
-      const displayList = state.sortNewestFirst ? [...filtered].reverse() : filtered;
-
-      if (displayList.length === 0 && !liveThinking) {
-        const empty = document.createElement('div');
-        empty.className = 'rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center space-y-2';
-        empty.innerHTML = `
-          <p class="text-sm font-semibold text-slate-700">還沒有討論紀錄</p>
-          <p class="text-xs text-slate-500">在左側輸入問題（或上傳 PPT／圖片），按下「開始：各自作答 → 互問驗證 → 最終答案」，就能在這裡即時看到每一段討論過程。</p>
-        `;
-        list.appendChild(empty);
+      if (state.messages.length === 0) {
+        welcome.classList.remove('hidden');
         return;
       }
+      welcome.classList.add('hidden');
 
-      displayList.forEach(speech => {
-        const sp = getSpeakerInfo(speech.speakerId);
-        const stMeta = STAGE_META[speech.stage] || STAGE_META.manual;
-        const card = document.createElement('article');
-        card.className = `rounded-xl border border-slate-200 bg-white p-4 space-y-2.5 ${stMeta.borderClass}`;
-        card.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2 flex-wrap">
-              <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0" style="background:${sp.color}">${sp.short}</div>
-              <span class="text-sm font-bold text-slate-900">${sp.name}</span>
-              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${stMeta.badgeClass}">${stMeta.label}</span>
-            </div>
-            <div class="flex items-center gap-2 text-[11px] text-slate-400">
-              ${speech.modelUsed ? `<span class="font-mono bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">${speech.modelUsed}</span>` : ''}
-              <span>${speech.time}</span>
-            </div>
-          </div>
-          <p class="speech-body text-sm leading-7 text-slate-800 whitespace-pre-wrap max-w-[70ch]"></p>
-          <div class="pt-1 flex items-center justify-end gap-2 border-t border-slate-100">
-            <button type="button" class="copy-sp-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-xs font-medium text-slate-700 transition">
-              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-              <span>複製此段</span>
-            </button>
-          </div>
-        `;
-        card.querySelector('.speech-body').textContent = speech.text;
-        card.querySelector('.copy-sp-btn').addEventListener('click', () => copyText(speech.text, '已複製這段發言！'));
-        list.appendChild(card);
+      state.messages.forEach(msg => {
+        if (msg.role === 'user') {
+          const row = document.createElement('div');
+          row.className = 'flex justify-end';
+          const bubble = document.createElement('div');
+          bubble.className = 'max-w-[85%] rounded-3xl bg-[#F0F4F9] px-4 py-3 space-y-2 text-[15px] leading-relaxed text-slate-900';
+
+          if (msg.doc) {
+            const docChip = document.createElement('div');
+            docChip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700';
+            docChip.innerHTML = `<i data-lucide="file-text" class="w-3.5 h-3.5 text-amber-600"></i><span>${escapeHtml(msg.doc.name)}（${escapeHtml(msg.doc.meta)}）</span>`;
+            bubble.appendChild(docChip);
+          }
+
+          if (msg.images && msg.images.length > 0) {
+            const imgGrid = document.createElement('div');
+            imgGrid.className = 'flex flex-wrap gap-2';
+            msg.images.forEach(src => {
+              const im = document.createElement('img');
+              im.src = src;
+              im.alt = '上傳圖片';
+              im.className = 'h-24 w-auto rounded-xl object-cover border border-slate-200 cursor-zoom-in';
+              im.addEventListener('click', () => openLightbox(src));
+              imgGrid.appendChild(im);
+            });
+            bubble.appendChild(imgGrid);
+          }
+
+          const p = document.createElement('div');
+          p.className = 'whitespace-pre-wrap';
+          p.textContent = msg.text;
+          bubble.appendChild(p);
+
+          row.appendChild(bubble);
+          list.appendChild(row);
+        } else {
+          const wrap = document.createElement('div');
+          wrap.id = `msg-${msg.id}`;
+          wrap.className = 'flex items-start gap-3';
+
+          const avatar = document.createElement('div');
+          avatar.className = 'w-7 h-7 rounded-full bg-blue-50 text-[#1A73E8] flex items-center justify-center shrink-0 mt-0.5';
+          avatar.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i>`;
+
+          const content = document.createElement('div');
+          content.className = 'flex-1 min-w-0 space-y-2.5';
+
+          // Status row while running
+          const statusRow = document.createElement('div');
+          statusRow.className = `ai-status inline-flex items-center gap-2 text-xs text-blue-700 bg-blue-50 px-3 py-1.5 rounded-full ${msg.statusText ? '' : 'hidden'}`;
+          statusRow.innerHTML = `<span class="w-2 h-2 rounded-full bg-blue-600 animate-pulse"></span><span class="status-label"></span>`;
+          statusRow.querySelector('.status-label').textContent = msg.statusText || '';
+          content.appendChild(statusRow);
+
+          // Error box
+          if (msg.errorText) {
+            const errEl = document.createElement('div');
+            errEl.className = 'rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800';
+            errEl.textContent = msg.errorText;
+            content.appendChild(errEl);
+          }
+
+          // Main Final Verified Answer Body
+          const body = document.createElement('div');
+          body.className = 'ai-body md-prose text-[15px] text-slate-900';
+          body.innerHTML = renderMarkdown(msg.text);
+          content.appendChild(body);
+
+          // Collapsible Deliberation Drawer (see how the AIs discussed & cross-checked)
+          if (msg.deliberations && msg.deliberations.length > 0) {
+            const details = document.createElement('details');
+            details.className = 'group rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden';
+            const summary = document.createElement('summary');
+            summary.className = 'px-3.5 py-2 text-xs font-medium text-slate-600 cursor-pointer select-none flex items-center justify-between hover:bg-slate-100/80 transition';
+            summary.innerHTML = `<span>查看 ${msg.deliberations.length} 位 AI 的原始回答與交叉驗證依據</span><span class="text-slate-400">展開 / 收合</span>`;
+            details.appendChild(summary);
+
+            const inner = document.createElement('div');
+            inner.className = 'px-3.5 pb-3.5 pt-1 space-y-2.5 border-t border-slate-200/70';
+            msg.deliberations.forEach(d => {
+              const card = document.createElement('div');
+              card.className = 'rounded-xl bg-white border border-slate-200 p-3 space-y-1';
+              card.innerHTML = `
+                <div class="flex items-center justify-between gap-2 text-xs">
+                  <span class="font-bold text-slate-800">${escapeHtml(d.name)}</span>
+                  <span class="font-mono text-[10px] text-slate-400">${escapeHtml(d.modelUsed || '')}</span>
+                </div>
+                <div class="md-prose text-xs text-slate-700">${renderMarkdown(d.text)}</div>
+              `;
+              inner.appendChild(card);
+            });
+            details.appendChild(inner);
+            content.appendChild(details);
+          }
+
+          // Footer meta + copy action
+          if (msg.text && !msg.statusText) {
+            const foot = document.createElement('div');
+            foot.className = 'flex items-center gap-3 text-xs text-slate-400 pt-0.5';
+            foot.innerHTML = `
+              <button type="button" class="copy-ans-btn inline-flex items-center gap-1 hover:text-slate-700 transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>複製</span>
+              </button>
+              <span>${escapeHtml(msg.lineupLabel || '')}${msg.webUsed ? ' · 已聯網' : ''}</span>
+            `;
+            foot.querySelector('.copy-ans-btn').addEventListener('click', () => copyText(msg.text, '已複製回答！'));
+            content.appendChild(foot);
+          }
+
+          wrap.appendChild(avatar);
+          wrap.appendChild(content);
+          list.appendChild(wrap);
+        }
       });
 
       if (window.lucide) window.lucide.createIcons();
     }
 
-    function renderAll() {
-      document.getElementById('topicInput').value = state.topic;
-      document.getElementById('wordLimitSelect').value = state.wordLimit;
-      renderModeToggle();
-      renderTopicDoc();
-      renderTopicImages();
-      renderDelegates();
-      renderFinalAnswer();
-      renderTranscript();
+    function renderPendingAttachments() {
+      const strip = document.getElementById('pendingAttachments');
+      strip.innerHTML = '';
+      if (!pendingDoc && pendingImages.length === 0) {
+        strip.classList.add('hidden');
+        strip.classList.remove('flex');
+        return;
+      }
+      strip.classList.remove('hidden');
+      strip.classList.add('flex');
+
+      if (pendingDoc) {
+        const chip = document.createElement('div');
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-medium text-amber-900';
+        chip.innerHTML = `<i data-lucide="file-text" class="w-3.5 h-3.5"></i><span>${escapeHtml(pendingDoc.name)}（${escapeHtml(pendingDoc.meta)}）</span><button type="button" class="ml-1 text-amber-700 hover:text-rose-700 font-bold">×</button>`;
+        chip.querySelector('button').addEventListener('click', () => { pendingDoc = null; renderPendingAttachments(); });
+        strip.appendChild(chip);
+      }
+
+      pendingImages.forEach((src, idx) => {
+        const box = document.createElement('div');
+        box.className = 'relative';
+        box.innerHTML = `<img src="${src}" alt="待上傳圖片" class="h-14 w-14 rounded-xl object-cover border border-slate-200 cursor-zoom-in" /><button type="button" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center hover:bg-rose-600">×</button>`;
+        box.querySelector('img').addEventListener('click', () => openLightbox(src));
+        box.querySelector('button').addEventListener('click', () => { pendingImages.splice(idx, 1); renderPendingAttachments(); });
+        strip.appendChild(box);
+      });
+
       if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderTopControls() {
+      document.getElementById('lineupSelect').value = state.lineup;
+      const chip = document.getElementById('webSearchChip');
+      const tag = document.getElementById('menuWebStateTag');
+      if (state.webSearch) {
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-semibold transition border border-blue-200 bg-blue-50 text-[#1A73E8]';
+        tag.className = 'text-[11px] font-semibold px-1.5 py-0.5 rounded bg-blue-100 text-blue-700';
+        tag.textContent = '開';
+      } else {
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium transition border border-slate-200 text-slate-600 hover:bg-slate-50';
+        tag.className = 'text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500';
+        tag.textContent = '關';
+      }
+
+      const dot = document.getElementById('apiStatusDot');
+      const lbl = document.getElementById('apiStatusLabel');
+      if (openRouterKey.trim()) {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        lbl.textContent = 'API 已就緒';
+      } else {
+        dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+        lbl.textContent = '未設定 Key';
+      }
+    }
+
+    function openSettings() {
+      document.getElementById('apiKeyInput').value = openRouterKey;
+      document.getElementById('testResultBox').classList.add('hidden');
+      const m = document.getElementById('settingsModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeSettings() {
+      const m = document.getElementById('settingsModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
     }
 
     function openLightbox(src) {
       document.getElementById('lightboxImg').src = src;
-      const modal = document.getElementById('lightboxModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
+      const m = document.getElementById('lightboxModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
     }
 
-    function renderApiModal() {
-      document.getElementById('apiKeyInput').value = openRouterKey;
-      const list = document.getElementById('modelMappingList');
-      list.innerHTML = '';
-      state.delegates.forEach(d => {
-        const row = document.createElement('div');
-        row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-lg border border-slate-200 p-2 bg-white';
-        const optionsHtml = FREE_MODEL_PRESETS.map(m =>
-          `<option value="${m.id}" ${d.model === m.id ? 'selected' : ''}>${m.label}</option>`
-        ).join('');
-        row.innerHTML = `
-          <div class="flex items-center gap-2 w-36 shrink-0">
-            <span class="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:${d.color}">${d.short}</span>
-            <span class="text-xs font-bold text-slate-800 truncate">${d.name}</span>
-          </div>
-          <select class="model-preset-select flex-1 min-w-[150px] rounded-md border border-slate-200 px-2 py-1.5 text-xs text-slate-800 bg-slate-50">
-            ${optionsHtml}
-            <option value="__custom__" ${FREE_MODEL_PRESETS.some(m => m.id === d.model) ? '' : 'selected'}>自訂模型 ID...</option>
-          </select>
-          <input type="text" class="model-custom-input w-full sm:w-40 rounded-md border border-slate-200 px-2 py-1.5 text-xs font-mono text-slate-800" value="${d.model || 'openrouter/free'}" />
-        `;
-        const sel = row.querySelector('.model-preset-select');
-        const inp = row.querySelector('.model-custom-input');
-        sel.addEventListener('change', () => { if (sel.value !== '__custom__') inp.value = sel.value; });
-        inp.addEventListener('input', () => { sel.value = FREE_MODEL_PRESETS.some(m => m.id === inp.value.trim()) ? inp.value.trim() : '__custom__'; });
-        inp.dataset.delegateId = d.id;
-        list.appendChild(row);
-      });
-      document.getElementById('apiTestResult').classList.add('hidden');
-      if (window.lucide) window.lucide.createIcons();
-    }
-
-    function openApiModal() {
-      renderApiModal();
-      const modal = document.getElementById('apiModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    }
-
-    function closeApiModal() {
-      const modal = document.getElementById('apiModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
-    function exportMarkdown() {
-      const lines = [
-        `# AI 交叉驗證會議紀錄`,
-        ``,
-        `- **問題**：${state.topic.trim() || '（附件／附圖討論）'}`,
-        ``
-      ];
-      if (state.finalAnswer?.text) {
-        lines.push(`## ✅ 驗證後最終答案`, ``, state.finalAnswer.text, ``);
-      }
-      lines.push(`## 完整討論與提問紀錄`, ``);
-      state.speeches.forEach((s, idx) => {
-        const sp = getSpeakerInfo(s.speakerId);
-        const st = STAGE_META[s.stage]?.label || '';
-        lines.push(`### ${idx + 1}. ${sp.name}（${st}）`, s.text, ``);
+    function exportChat() {
+      if (state.messages.length === 0) { showToast('目前沒有對話可匯出'); return; }
+      const lines = ['# AI 交叉驗證對話紀錄', ''];
+      state.messages.forEach(m => {
+        lines.push(m.role === 'user' ? `## 使用者\n${m.text}\n` : `## AI 驗證最終回答\n${m.text}\n`);
       });
       const content = lines.join('\n');
       try {
         const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = url; a.download = 'ai-verified-notes.md';
+        a.href = url; a.download = 'ai-chat-notes.md';
         document.body.appendChild(a); a.click(); a.remove();
         URL.revokeObjectURL(url);
-        showToast('已下載 Markdown 會議紀錄！');
+        showToast('已匯出 Markdown 對話紀錄！');
       } catch (e) {
-        copyText(content, '已複製完整會議紀錄！');
+        copyText(content, '已複製對話紀錄！');
       }
     }
 
-    // Event Listeners
-    document.getElementById('topicInput').addEventListener('input', (e) => {
-      state.topic = e.target.value;
-      saveState();
+    // Event Bindings
+    const chatInput = document.getElementById('chatInput');
+    chatInput.addEventListener('input', () => {
+      chatInput.style.height = 'auto';
+      chatInput.style.height = Math.min(chatInput.scrollHeight, 160) + 'px';
     });
-
-    document.getElementById('topicInput').addEventListener('paste', async (e) => {
-      const imgItems = Array.from(e.clipboardData?.items || []).filter(it => it.type && it.type.startsWith('image/'));
-      if (imgItems.length === 0) return;
-      for (const it of imgItems) {
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        handleSend();
+      }
+    });
+    chatInput.addEventListener('paste', async (e) => {
+      const imgs = Array.from(e.clipboardData?.items || []).filter(it => it.type && it.type.startsWith('image/'));
+      if (imgs.length === 0) return;
+      for (const it of imgs) {
         const f = it.getAsFile();
         if (!f) continue;
         try {
-          if (state.topicImages.length < 4) state.topicImages.push(await compressImageFile(f));
+          if (pendingImages.length < 4) pendingImages.push(await compressImageFile(f));
         } catch (err) {}
       }
-      saveState();
-      renderTopicImages();
+      renderPendingAttachments();
       showToast('已貼上截圖！');
     });
 
-    document.getElementById('wordLimitSelect').addEventListener('change', (e) => {
-      state.wordLimit = e.target.value;
-      saveState();
+    document.getElementById('sendBtn').addEventListener('click', handleSend);
+
+    const plusMenu = document.getElementById('plusMenu');
+    document.getElementById('plusMenuBtn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      plusMenu.classList.toggle('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!plusMenu.contains(e.target) && e.target.id !== 'plusMenuBtn') {
+        plusMenu.classList.add('hidden');
+      }
     });
 
-    document.getElementById('topicDocInput').addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
+    const toggleWeb = () => {
+      state.webSearch = !state.webSearch;
+      saveState();
+      renderTopControls();
+      showToast(state.webSearch ? '已開啟即時聯網搜尋' : '已關閉聯網搜尋');
+    };
+    document.getElementById('webSearchChip').addEventListener('click', toggleWeb);
+    document.getElementById('menuWebToggleBtn').addEventListener('click', () => { toggleWeb(); plusMenu.classList.add('hidden'); });
+    document.getElementById('menuExportBtn').addEventListener('click', () => { exportChat(); plusMenu.classList.add('hidden'); });
+
+    document.getElementById('lineupSelect').addEventListener('change', (e) => {
+      state.lineup = e.target.value;
+      saveState();
+      renderTopControls();
+    });
+
+    document.getElementById('fileDocInput').addEventListener('change', async (e) => {
+      plusMenu.classList.add('hidden');
+      const f = e.target.files?.[0];
       e.target.value = '';
-      if (!file) return;
-      const lower = file.name.toLowerCase();
-      if (lower.endsWith('.ppt')) {
-        showToast('舊版 .ppt 無法直接解析，請先另存為 .pptx 再上傳！');
+      if (!f) return;
+      if (f.name.toLowerCase().endsWith('.ppt')) {
+        showToast('請先將舊版 .ppt 另存為 .pptx 再上傳');
         return;
       }
       try {
-        if (lower.endsWith('.pptx')) {
-          showToast('正在解析 PPT 每頁內容...');
-          state.topicDoc = await parsePptxFile(file);
-          if (!state.topic.trim()) {
-            state.topic = `請逐頁檢視我上傳的簡報《${file.name}》，指出邏輯漏洞、太冗長的文字，並經過互相查核後給我最直接的修改定稿。`;
-          }
-          showToast(`已讀取 ${state.topicDoc.meta}！`);
-        } else {
-          const txt = await file.text();
-          state.topicDoc = { name: file.name, meta: `約 ${txt.length} 字`, content: txt };
-          showToast(`已載入《${file.name}》！`);
-        }
-        saveState();
-        renderAll();
+        pendingDoc = f.name.toLowerCase().endsWith('.pptx')
+          ? await parsePptxFile(f)
+          : { name: f.name, meta: '文字檔', content: await f.text() };
+        renderPendingAttachments();
+        showToast(`已附加《${f.name}》`);
       } catch (err) {
-        showToast(err.message || '檔案讀取失敗');
+        showToast(err.message || '讀取檔案失敗');
       }
     });
 
-    document.getElementById('topicImageInput').addEventListener('change', async (e) => {
+    document.getElementById('fileImageInput').addEventListener('change', async (e) => {
+      plusMenu.classList.add('hidden');
       const files = Array.from(e.target.files || []).slice(0, 4);
       for (const f of files) {
-        try {
-          if (state.topicImages.length < 4) state.topicImages.push(await compressImageFile(f));
-        } catch (err) {}
+        try { if (pendingImages.length < 4) pendingImages.push(await compressImageFile(f)); } catch (err) {}
       }
       e.target.value = '';
-      saveState();
-      renderTopicImages();
-      if (files.length) showToast('圖片已上傳！');
+      renderPendingAttachments();
     });
 
-    document.getElementById('modeEcoBtn').addEventListener('click', () => {
-      state.ecoMode = true;
-      saveState();
-      renderAll();
-    });
-    document.getElementById('modeDeepBtn').addEventListener('click', () => {
-      state.ecoMode = false;
-      saveState();
-      renderAll();
-    });
-
-    document.getElementById('runVerifyBtn').addEventListener('click', () => {
-      if (!isAutoRunning) runVerificationWorkflow();
-    });
-    document.getElementById('stopAutoBtn').addEventListener('click', () => {
-      stopAutoRequested = true;
-      document.getElementById('autoRunStatusText').textContent = '將在目前這則完成後停止...';
-    });
-
-    document.getElementById('toggleManualToolsBtn').addEventListener('click', () => {
-      document.getElementById('manualToolsPanel').classList.toggle('hidden');
-    });
-
-    document.getElementById('copyManualPromptBtn').addEventListener('click', () => {
-      const history = state.speeches.map(s => `- ${getSpeakerInfo(s.speakerId).name}：${s.text}`).join('\n');
-      const prompt = `請幫我針對以下問題與討論進行交叉查核，指出漏洞並給出驗證後的最終答案（繁體中文）：\n\n【問題】${state.topic || '（見附件）'}${getTopicDocPromptBlock()}\n【目前討論】\n${history || '（尚未有討論，請先提出你的回答與不確定的地方）'}`;
-      copyText(prompt, '已複製完整脈絡指令，可直接貼給任何免費 AI 官網！');
-    });
-
-    document.getElementById('postManualBtn').addEventListener('click', () => {
-      const ta = document.getElementById('manualSpeechInput');
-      const text = ta.value.trim();
-      if (!text) return;
-      const spId = document.getElementById('manualSpeakerSelect').value;
-      const now = new Date();
-      state.speeches.push({
-        id: 'sp-m-' + Date.now(),
-        speakerId: spId,
-        stage: 'manual',
-        text,
-        flagged: false,
-        time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-      });
-      ta.value = '';
-      saveState();
-      renderAll();
-      showToast('已加入討論紀錄！');
-    });
-
-    document.getElementById('copyFinalAnswerBtn').addEventListener('click', () => {
-      if (state.finalAnswer?.text) copyText(state.finalAnswer.text, '已複製驗證後最終答案！');
-    });
-
-    document.getElementById('toggleSortBtn').addEventListener('click', () => {
-      state.sortNewestFirst = !state.sortNewestFirst;
-      saveState();
-      renderTranscript();
-    });
-
-    document.querySelectorAll('.stage-filter-btn').forEach(btn => {
+    document.querySelectorAll('.starter-btn').forEach(btn => {
       btn.addEventListener('click', () => {
-        state.stageFilter = btn.dataset.stage;
-        document.querySelectorAll('.stage-filter-btn').forEach(b => {
-          const active = b.dataset.stage === state.stageFilter;
-          b.className = active
-            ? 'stage-filter-btn px-2.5 py-1 rounded-md font-medium bg-[#14213D] text-white'
-            : 'stage-filter-btn px-2.5 py-1 rounded-md font-medium bg-slate-100 text-slate-700 hover:bg-slate-200';
-        });
-        renderTranscript();
+        chatInput.value = btn.dataset.starter;
+        if (btn.dataset.web === 'true') {
+          state.webSearch = true;
+          renderTopControls();
+        }
+        chatInput.focus();
       });
     });
 
-    document.getElementById('openApiModalBtn').addEventListener('click', openApiModal);
-    document.getElementById('closeApiModalBtn').addEventListener('click', closeApiModal);
-    document.getElementById('toggleApiKeyVisBtn').addEventListener('click', () => {
+    document.getElementById('newChatBtn').addEventListener('click', () => {
+      state.messages = [];
+      pendingDoc = null;
+      pendingImages = [];
+      saveState();
+      renderPendingAttachments();
+      renderMessages();
+      showToast('已開啟新對話');
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', openSettings);
+    document.getElementById('closeSettingsBtn').addEventListener('click', closeSettings);
+    document.getElementById('toggleKeyVisBtn').addEventListener('click', () => {
       const inp = document.getElementById('apiKeyInput');
-      const btn = document.getElementById('toggleApiKeyVisBtn');
+      const btn = document.getElementById('toggleKeyVisBtn');
       inp.type = inp.type === 'password' ? 'text' : 'password';
       btn.textContent = inp.type === 'password' ? '顯示' : '隱藏';
     });
-    document.getElementById('resetModelsBtn').addEventListener('click', () => {
-      state.delegates.forEach(d => { d.model = 'openrouter/free'; });
-      saveState();
-      renderApiModal();
-      showToast('已將全部席次重設為 openrouter/free');
+    document.getElementById('clearKeyBtn').addEventListener('click', () => {
+      openRouterKey = '';
+      document.getElementById('apiKeyInput').value = '';
+      try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {}
+      renderTopControls();
+      showToast('已清除 Key');
     });
-    document.getElementById('saveApiBtn').addEventListener('click', () => {
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
       openRouterKey = document.getElementById('apiKeyInput').value.trim();
       try {
         if (openRouterKey) localStorage.setItem(API_KEY_STORAGE, openRouterKey);
         else localStorage.removeItem(API_KEY_STORAGE);
       } catch (e) {}
-      document.querySelectorAll('.model-custom-input').forEach(inp => {
-        const d = state.delegates.find(x => x.id === inp.dataset.delegateId);
-        if (d) d.model = inp.value.trim() || 'openrouter/free';
-      });
-      saveState();
-      closeApiModal();
-      renderAll();
-      showToast('設定已儲存！');
+      closeSettings();
+      renderTopControls();
+      showToast('已儲存設定');
     });
-    document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
-      openRouterKey = '';
-      document.getElementById('apiKeyInput').value = '';
-      try { localStorage.removeItem(API_KEY_STORAGE); } catch (e) {}
-      renderModeToggle();
-      showToast('已清除 Key');
-    });
-    document.getElementById('testApiBtn').addEventListener('click', async () => {
-      const tempKey = document.getElementById('apiKeyInput').value.trim();
-      const box = document.getElementById('apiTestResult');
+    document.getElementById('testKeyBtn').addEventListener('click', async () => {
+      const k = document.getElementById('apiKeyInput').value.trim();
+      const box = document.getElementById('testResultBox');
       box.classList.remove('hidden');
-      if (!tempKey) {
-        box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200';
-        box.textContent = '請先貼上 OpenRouter API Key。';
+      if (!k) {
+        box.className = 'rounded-xl px-3 py-2 text-xs font-medium bg-rose-50 text-rose-700';
+        box.textContent = '請先填入 Key';
         return;
       }
-      box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200';
-      box.textContent = '正在測試連線...';
+      box.className = 'rounded-xl px-3 py-2 text-xs font-medium bg-slate-100 text-slate-600';
+      box.textContent = '測試中...';
       const prev = openRouterKey;
-      openRouterKey = tempKey;
+      openRouterKey = k;
       try {
-        const res = await callOpenRouter('openrouter/free', '請回覆「連線成功」四個字。', [], 1);
-        box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200';
-        box.textContent = `連線成功！使用模型：${res.usedModel}（請記得按儲存設定）`;
+        const res = await callOpenRouter({ model: 'openrouter/free', messages: [{ role: 'user', content: '回覆「OK」' }], useWeb: false });
+        box.className = 'rounded-xl px-3 py-2 text-xs font-medium bg-emerald-50 text-emerald-700';
+        box.textContent = `連線成功（${res.usedModel}），請按儲存。`;
       } catch (err) {
         openRouterKey = prev;
-        box.className = 'rounded-lg px-3 py-2 text-xs font-medium bg-rose-50 text-rose-800 border border-rose-200';
-        box.textContent = err.message || '連線失敗';
+        box.className = 'rounded-xl px-3 py-2 text-xs font-medium bg-rose-50 text-rose-700';
+        box.textContent = err.message;
       }
-    });
-
-    document.getElementById('openPresetModalBtn').addEventListener('click', () => {
-      const container = document.getElementById('presetOptions');
-      container.innerHTML = '';
-      PRESETS.forEach(p => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'w-full text-left rounded-xl border border-slate-200 hover:border-[#14213D] hover:bg-slate-50 p-3.5 transition space-y-1';
-        btn.innerHTML = `<div class="text-sm font-bold text-slate-900">${p.title}</div><div class="text-xs text-slate-500">${p.desc}</div>`;
-        btn.addEventListener('click', () => {
-          state.topic = p.title;
-          saveState();
-          document.getElementById('presetModal').classList.add('hidden');
-          document.getElementById('presetModal').classList.remove('flex');
-          renderAll();
-        });
-        container.appendChild(btn);
-      });
-      const modal = document.getElementById('presetModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    });
-    document.getElementById('closePresetModalBtn').addEventListener('click', () => {
-      const modal = document.getElementById('presetModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    });
-
-    document.getElementById('clearFloorBtn').addEventListener('click', () => {
-      const modal = document.getElementById('clearModal');
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-    });
-    document.getElementById('cancelClearBtn').addEventListener('click', () => {
-      const modal = document.getElementById('clearModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    });
-    document.getElementById('confirmClearBtn').addEventListener('click', () => {
-      state.speeches = [];
-      state.finalAnswer = null;
-      state.topicDoc = null;
-      state.topicImages = [];
-      saveState();
-      const modal = document.getElementById('clearModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-      renderAll();
-      showToast('已清空！');
     });
 
     document.getElementById('closeLightboxBtn').addEventListener('click', () => {
-      const modal = document.getElementById('lightboxModal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
+      const m = document.getElementById('lightboxModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
     });
     document.getElementById('lightboxModal').addEventListener('click', (e) => {
       if (e.target.id === 'lightboxModal') {
@@ -1343,11 +1136,11 @@ ${stage2Block}
       }
     });
 
-    document.getElementById('exportBtn').addEventListener('click', exportMarkdown);
-
     // Init
     loadState();
-    renderAll();
+    renderTopControls();
+    renderMessages();
+    if (window.lucide) window.lucide.createIcons();
   </script>
 </body>
 </html>
